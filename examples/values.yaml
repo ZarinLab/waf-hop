@@ -1,0 +1,9 @@
+host: app.example.invalid
+tlsSecret: app-tls
+# Public roots are supplied by the agent image. For a private CA supply a
+# ConfigMap containing only the public trust chain under the key ca.crt.
+trustBundle: lab-trust
+gateway:
+  namespace: envoy-gateway-system
+  service: replace-with-the-generated-service-name
+  port: 80

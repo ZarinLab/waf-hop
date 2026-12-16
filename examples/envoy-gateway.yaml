@@ -1,0 +1,83 @@
+# Adapt the data-plane namespace and target port before using this example.
+# Apply the policy before creating a route. Use a dedicated unmerged Gateway.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: inspected-listener
+  namespace: envoy-gateway-system
+spec:
+  podSelector:
+    matchLabels:
+      gateway.envoyproxy.io/owning-gateway-namespace: routes
+      gateway.envoyproxy.io/owning-gateway-name: inspected
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: inspection
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: waf-hop
+              app.kubernetes.io/instance: edge
+      ports:
+        - {protocol: TCP, port: 10080}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: inspected
+  namespace: routes
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        type: ClusterIP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: inspected
+  namespace: routes
+spec:
+  gatewayClassName: eg
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: inspected
+  listeners:
+    - name: private-http
+      protocol: HTTP
+      port: 80
+      hostname: app.example.invalid
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+# Use the actual exclusive address range for trusted proxy pods.
+# The example range is documentation-only.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: inspected
+  namespace: routes
+spec:
+  targetRefs:
+    - {group: gateway.networking.k8s.io, kind: Gateway, name: inspected}
+  clientIPDetection:
+    xForwardedFor:
+      trustedCIDRs: ["192.0.2.0/28"]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: sample
+  namespace: routes
+spec:
+  parentRefs: [{name: inspected, sectionName: private-http}]
+  hostnames: [app.example.invalid]
+  rules:
+    - backendRefs:
+        - {name: sample, port: 80}

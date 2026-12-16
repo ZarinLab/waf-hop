@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  namespace: {{ .Release.Namespace | quote }}
+  name: {{ include "hop.name" . }}
+  labels:
+    {{- include "hop.labels" . | nindent 4 }}
+data:
+  nginx.conf: |
+    {{- tpl (.Files.Get "files/nginx.conf") . | nindent 4 }}
+  gate.js: |
+    {{- .Files.Get "files/gate.js" | nindent 4 }}
+  check.py: |
+    {{- .Files.Get "files/check.py" | nindent 4 }}
+  local_policy.yaml: |
+    {{- .Files.Get "files/policy.yaml" | nindent 4 }}
+  __hop_allow.txt: "ok"
+  __hop_block.txt: "unexpected"

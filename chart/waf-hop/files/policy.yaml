@@ -1,0 +1,40 @@
+policies:
+  default:
+    mode: prevent-learn
+    practices: [web]
+    triggers: [blocks]
+    exceptions: [inspection-check]
+    custom-response: blocked
+  specific-rules: []
+practices:
+- name: web
+  web-attacks:
+    max-body-size-kb: 10240
+    max-header-size-bytes: 16384
+    max-object-depth: 40
+    max-url-size-bytes: 4096
+    minimum-confidence: high
+    override-mode: as-top-level
+log-triggers:
+- name: blocks
+  access-control-logging:
+    allow-events: false
+    drop-events: true
+  appsec-logging:
+    all-web-requests: false
+    detect-events: true
+    prevent-events: true
+  extended-logging:
+    url-path: true
+  log-destination:
+    cloud: false
+    stdout:
+      format: json
+custom-responses:
+- name: blocked
+  mode: response-code-only
+  http-response-code: 403
+exceptions:
+- name: inspection-check
+  action: drop
+  url: ['/__hop_block[.]txt']

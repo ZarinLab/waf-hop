@@ -1,0 +1,191 @@
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: {{ .Release.Namespace | quote }}
+  name: {{ include "hop.name" . }}
+  labels:
+    {{- include "hop.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "hop.labels" . | nindent 4 }}
+  ports:
+    - {name: https, port: 443, targetPort: https}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  namespace: {{ .Release.Namespace | quote }}
+  name: {{ include "hop.name" . }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      {{- include "hop.labels" . | nindent 6 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: {{ .Release.Namespace | quote }}
+  name: {{ include "hop.name" . }}
+  labels:
+    {{- include "hop.labels" . | nindent 4 }}
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels:
+      {{- include "hop.labels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "hop.labels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") . | sha256sum | quote }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 90
+      nodeSelector:
+        kubernetes.io/os: linux
+        kubernetes.io/arch: amd64
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  {{- include "hop.labels" . | nindent 18 }}
+      containers:
+        - name: nginx
+          image: {{ .Values.images.nginx | quote }}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              rm -f /run/hop-admitted /state/verified
+              cat /proc/sys/kernel/random/uuid > /state/new
+              mv /state/new /state/generation
+              exec nginx -c /opt/hop/nginx.conf -g 'daemon off;'
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"], add: ["CHOWN", "SETUID", "SETGID"]}
+            seccompProfile: {type: RuntimeDefault}
+          ports:
+            - {name: https, containerPort: 8443}
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -ec
+                - |
+                  trap 'rm -f /run/hop-admitted' EXIT
+                  test -s /state/verified
+                  read -r id stamp < /state/verified
+                  test "$id" = "$(cat /state/generation)"
+                  age=$(( $(date +%s) - stamp / 1000 ))
+                  test "$age" -ge 0 && test "$age" -lt 75 || exit 1
+                  test -S /dev/shm/check-point/cp-nano-http-transaction-handler-1
+                  echo "$id" > /run/hop-admitted.tmp
+                  chmod 0644 /run/hop-admitted.tmp
+                  mv /run/hop-admitted.tmp /run/hop-admitted
+                  code=$(curl -q --noproxy '*' --max-time 1 -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/ready)
+                  test "$code" = 204
+                  trap - EXIT
+            periodSeconds: 3
+            failureThreshold: 1
+            timeoutSeconds: 2
+          lifecycle:
+            preStop:
+              exec:
+                command: [sh, -ec, "sleep 5; kill -QUIT 1; while kill -0 1 2>/dev/null; do sleep 1; done"]
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            {{- range $file := list "nginx.conf" "gate.js" "__hop_allow.txt" "__hop_block.txt" }}
+            - {name: runtime, mountPath: /opt/hop/{{ $file }}, subPath: {{ $file }}, readOnly: true}
+            {{- end }}
+            - {name: tls, mountPath: /tls, readOnly: true}
+            - {name: ipc, mountPath: /dev/shm/check-point}
+            - {name: state, mountPath: /state}
+        - name: agent
+          image: {{ .Values.images.agent | quote }}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              rm -f /state/verified
+              exec /cp-nano-agent --hybrid-mode --no-upgrade
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["NET_RAW"]}
+          env:
+            - {name: registered_server, value: NGINX}
+            - {name: autoPolicyLoad, value: "true"}
+            - {name: LOCAL_TUNING_ENABLED, value: "false"}
+            - {name: LEARNING_HOST, value: {{ .Values.learning.merger | quote }}}
+            - {name: SHARED_STORAGE_HOST, value: {{ .Values.learning.storage | quote }}}
+            - {name: HOP_HOST, value: {{ .Values.host | quote }}}
+          readinessProbe:
+            exec:
+              command: [python3, -B, /opt/hop/check.py]
+            periodSeconds: 30
+            timeoutSeconds: 85
+            failureThreshold: 1
+          lifecycle:
+            preStop:
+              exec:
+                command: [sh, -ec, "sleep 80"]
+          resources:
+            requests: {cpu: 250m, memory: 2Gi}
+            limits: {memory: 4Gi}
+          volumeMounts:
+            - {name: runtime, mountPath: /opt/hop/check.py, subPath: check.py, readOnly: true}
+            {{- with .Values.trustBundle }}
+            - {name: trust, mountPath: /opt/hop/ca.crt, subPath: ca.crt, readOnly: true}
+            {{- end }}
+            - {name: policy, mountPath: /ext/appsec/local_policy.yaml, subPath: local_policy.yaml, readOnly: true}
+            - {name: ipc, mountPath: /dev/shm/check-point}
+            - {name: state, mountPath: /state}
+            - {name: conf, mountPath: /etc/cp/conf}
+            - {name: data, mountPath: /etc/cp/data}
+            - {name: logs, mountPath: /var/log/nano_agent}
+      volumes:
+        - name: runtime
+          configMap:
+            name: {{ include "hop.name" . }}
+            items:
+              - {key: nginx.conf, path: nginx.conf}
+              - {key: check.py, path: check.py}
+              - {key: gate.js, path: gate.js}
+              - {key: __hop_allow.txt, path: __hop_allow.txt}
+              - {key: __hop_block.txt, path: __hop_block.txt}
+        - name: policy
+          configMap:
+            name: {{ include "hop.name" . }}
+            items:
+              - {key: local_policy.yaml, path: local_policy.yaml}
+        {{- with .Values.trustBundle }}
+        - name: trust
+          configMap:
+            name: {{ . | quote }}
+            items: [{key: ca.crt, path: ca.crt}]
+        {{- end }}
+        - name: tls
+          secret:
+            secretName: {{ .Values.tlsSecret | quote }}
+            defaultMode: 0400
+            items:
+              - {key: tls.crt, path: tls.crt}
+              - {key: tls.key, path: tls.key}
+        - name: ipc
+          emptyDir: {medium: Memory, sizeLimit: 128Mi}
+        - name: state
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+        - name: conf
+          emptyDir: {}
+        - name: data
+          emptyDir: {}
+        - name: logs
+          emptyDir: {sizeLimit: 512Mi}
