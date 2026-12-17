@@ -1,0 +1,35 @@
+# WAF Hop chart reference
+
+This alpha chart exposes one hostname through a private HTTPS Service. It requires Kubernetes 1.27 or later and Linux amd64 nodes. The minimum version comes from the chart metadata. Live compatibility still needs verification.
+
+## Values
+
+Helm merges overrides with the defaults in `values.yaml`. The chart rejects unknown keys. Use a release name without dots. The example uses release `edge` in namespace `inspection`.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `host` | `app.example.invalid` | Lowercase DNS hostname. Use the same name for TLS, the Host header, the gateway listener and the route. Wildcards are rejected. |
+| `tlsSecret` | `app-tls` | Secret in the release namespace containing `tls.crt` with the full chain and `tls.key`. Only NGINX mounts it. |
+| `trustBundle` | `""` | Optional ConfigMap in the release namespace. Its `ca.crt` supplements the system trust roots for the agent’s local HTTPS checks only. Never include a private key. |
+| `gateway.namespace` | `private-gateway` | Namespace of the gateway’s private Service. This can differ from the Gateway resource namespace. |
+| `gateway.service` | `private-ingress` | Short Service name. The proxy resolves it as `<service>.<namespace>.svc` at startup. |
+| `gateway.port` | `80` | HTTP Service port, 1–65535. The gateway pod’s target port can differ. |
+| `learning.merger` | `waf-learning-svc` | Existing SmartSync Service in the release namespace. Run exactly one merger against a store. |
+| `learning.storage` | `waf-shared-storage-svc` | Existing Shared Files Service in the release namespace, backed by durable storage. |
+| `images.agent` | Digest in `values.yaml` | Agent image with the expected entry point, control utility, Python runtime and event format. |
+| `images.nginx` | Digest in `values.yaml` | NGINX image containing the matching attachment, JavaScript module, shell and curl. |
+
+Both image references must include a repository and a lowercase `@sha256:` digest. A digest pins the bytes. It does not attest to their origin or security. Review provenance, advisories and interoperability before using either image.
+
+## Fixed settings
+
+| Area | Preview behavior |
+| --- | --- |
+| Routing | ClusterIP TCP 443 to NGINX 8443. HTTP/1.1 to the gateway with WebSocket upgrade support. Other requests send `Connection: close` to the gateway. |
+| Placement | Two replicas on distinct nodes. One surge pod, zero unavailable during a normal rollout. The disruption budget requests one available replica. |
+| Resources | Per pod, NGINX requests 100m CPU and 128 MiB and has a 512 MiB memory limit. The agent requests 250m CPU and 2 GiB and has a 4 GiB memory limit. Measure real consumption. |
+| Limits | NGINX request body up to 10 MiB. Proxy read and send timeouts are 300 seconds between operations. Active streams can last longer. |
+| Storage | Shared memory for the attachment and readiness files. Kubernetes service account token automounting is disabled. Agent configuration, data and logs are pod-local. External learning storage must outlive pods. |
+| Rollout | The template hashes the generated ConfigMap. Use new names when rotating an external certificate or CA bundle. Their contents are outside that hash. |
+
+The proxy reserves `/__hop_block.txt` and `/__hop_allow.txt` for loopback checks. Do not reuse these paths in application routes. The chart does not create network policies. Review the [example](https://github.com/ZarinLab/waf-hop/tree/main/examples) before connecting a gateway.

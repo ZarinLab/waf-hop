@@ -1,8 +1,10 @@
+# For release edge in inspection. See docs/envoy-gateway.md before use.
 host: app.example.invalid
 tlsSecret: app-tls
-# Public roots are supplied by the agent image. For a private CA supply a
-# ConfigMap containing only the public trust chain under the key ca.crt.
+# Leave trustBundle empty only if the agent image trusts the serving chain.
+# Otherwise supply a ConfigMap with only the public CA chain in ca.crt.
 trustBundle: lab-trust
+# Use the data-plane Service namespace, name and Service port.
 gateway:
   namespace: envoy-gateway-system
   service: replace-with-the-generated-service-name

@@ -1,0 +1,68 @@
+# Inspection, recovery and rollback
+
+Use synthetic traffic and isolated storage. Keep the previous inspected path healthy throughout the evaluation. A successful Helm render or a Ready pod alone cannot establish application safety.
+
+## What readiness measures
+
+The [agent check](../chart/waf-hop/files/check.py) and [NGINX admission check](../chart/waf-hop/files/gate.js) share a small record of the last successful verification, called a receipt.
+
+1. NGINX clears prior admission and creates a new generation ID on startup. The agent also clears the receipt at startup.
+2. The agent checks the policy load status and looks for one compiled web rule in `Prevent` mode. The chart's local policy uses `prevent-learn`.
+3. Each sample uses a random loopback source. A local HTTPS request to `/__hop_block.txt` must return 403 and produce a fresh `Prevent` event matching the source, host, method and path. Then `/__hop_allow.txt` must return 200 and `ok`. The block uses an explicit URL drop exception. Neither request reaches the application.
+4. A cold check requires three samples with the same generation ID. A renewal needs one sample if the receipt is still fresh for that generation at both ends of the check. The agent writes the ID and timestamp after success.
+5. The proxy probe checks the receipt, generation and attachment socket, writes local admission and expects 204 on `127.0.0.1:18080/ready`. For each new application request, NGINX checks that the local ID matches the receipt and that the receipt is less than 75 seconds old.
+
+| Signal | Timing | Failure behavior |
+| --- | --- | --- |
+| Agent readiness | 30 s period, 85 s timeout | A failed check removes the receipt. A stalled or killed check can leave it in place until expiry. |
+| Proxy readiness | 3 s period, 2 s timeout | Normal check failure clears local admission. The pod can leave the ready endpoints after one failure. |
+| Request admission | Checked on application requests | Missing, mismatched or expired proof returns 503 at the proxy. With no ready endpoints the client may instead see a connection failure. |
+
+**Inspection is sampled.** An engine failure can allow requests through before withdrawal. Withdrawal does not close existing streams or WebSockets. Measure this window under load. The 75-second freshness check does not guarantee a maximum incident duration or continuous fail-closed operation.
+
+## Lab acceptance checklist
+
+Record the chart revision, both image digests, gateway versions, sanitized outcomes and timing for each replica. Stop if any required outcome is missing.
+
+| Exercise | Evidence to collect |
+| --- | --- |
+| Cold start | No backend request before admission. Check both local controls and verify the selected engine's compiled policy, status text and event fields. Repeat with registration and downloads unavailable. |
+| Application traffic | Check expected responses, authentication boundaries, redirects, WebSockets, idle connections and upload checksums around the 10 MiB limit. Compare latency, error rates and throughput with the existing inspected path. |
+| Detection | Use a separate, approved synthetic corpus with expected allowed and blocked outcomes. Confirm blocked requests stay out of the backend and sanitized events arrive. Record unexpected blocks and misses. |
+| Isolation | Verify client identity and HTTPS scheme. Reject wrong hostnames, untrusted forwarded headers and direct gateway or backend access. See the [gateway walkthrough](envoy-gateway.md). |
+| Learning | Observe two complete scheduled merge windows. Verify both agents contribute and consume updated state. Back up the isolated store, restore into a separate empty lab store and verify recovery with a single merger. |
+| Failure and drain | Restart each component separately, then simulate loss of one replica or node. Measure withdrawal, recovery and the effect on long-lived connections. Check the remaining replica's capacity. |
+| Rotation and rollback | Verify overlapping trust, a failed surge and restoration of the prior inspected version. Check admission, traffic and learning again after recovery. |
+
+## When a replica stays unready
+
+From the [example setup](envoy-gateway.md), check placement and ready endpoints in the lab. Keep pod events and logs private.
+
+```sh
+kubectl --context "${LAB_CONTEXT:?}" -n inspection get pods -o wide \
+  -l 'app.kubernetes.io/name=waf-hop,app.kubernetes.io/instance=edge'
+kubectl --context "${LAB_CONTEXT:?}" -n inspection get endpointslices \
+  -l kubernetes.io/service-name=hop-edge -o yaml
+```
+
+- **Pending pod** — Check required anti-affinity, Linux amd64 placement and spare CPU and memory. A surge needs a third eligible node.
+- **No initial receipt** — Check Service DNS, registration, certificate name, chain, expiry, time synchronization, local policy compilation and the attachment socket. The agent must trust the serving certificate.
+- **Intermittent 503s** — Check event delay and rotation under load. The agent searches up to 512 KiB per log for the fresh block event. Check log growth and disk pressure. Never fabricate a receipt or relax enforcement to recover.
+- **Ready but application unreachable** — Check the private listener, route, endpoints and network policies. The readiness probes never contact the backend. NGINX resolves the Service at startup. If its IP changed, plan a supervised proxy rollout.
+
+The chart uses readiness probes only. A process exit triggers restart, while a hung process can remain unready indefinitely. Alert on sustained withdrawal, absent learning updates, certificate expiry and loss of event delivery. NGINX access logging is off. Arrange separate traffic measurements and review retention before collecting logs. Never send raw events to a public issue.
+
+## Change one replica at a time
+
+Before starting, save the previous chart, values, image digests, external resource versions, route configuration and a verified learning backup. Keep credentials outside version control. Pod-local agent configuration, data and logs can survive container restarts but disappear on pod replacement.
+
+Use new names for rotated TLS Secrets and CA ConfigMaps and retain the old ones through rollback. The template checksum covers generated configuration only. File mounts using `subPath` need pod replacement. Confirm old and new trust chains overlap. A shared certificate expiry can withdraw both replicas.
+
+For graceful termination NGINX waits five seconds before requesting shutdown, with a 55-second worker shutdown timeout. The agent's pre-stop hook waits 80 seconds within a 90-second pod grace period. Active connections can outlast a 300-second idle timeout and be interrupted during shutdown. Check drain behavior before replacing the next pod.
+
+## Roll back safely
+
+1. On unexpected blocks, bypass, learning loss or failed admission, stop the rollout. Withdraw preview traffic and keep the previous verified inspection path serving. Never route around inspection.
+2. Preserve healthy replicas, policies, certificates and learning volumes. A fresh rollback pod may hit the same registration or capacity failure as the failed upgrade. Resolve that dependency before replacing healthy pods.
+3. Restore the previous reviewed configuration, image digests, trust references and routes. Confirm each replacement qualifies before proceeding. Keep the learning store intact. Investigate compatibility separately on a restored copy.
+4. Repeat the acceptance checks, including learning and event delivery. Remove temporary lab resources only after confirming no traffic or storage depends on them.
