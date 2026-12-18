@@ -4,15 +4,19 @@ A Kubernetes Helm preview for teams that want to keep their ingress controller. 
 
     TLS client → inspection proxy → private ingress or gateway → application
                       ↕
-             private learning services
+             private learning services (hybrid only)
 
 **Review preview only.** The chart has no public listener, DNS automation or certificate issuer. Its only Service is a ClusterIP. Do not expose it or replace a working WAF on the basis of a successful render. The pinned reference images have outstanding package advisories. Review maintained digests and validate the complete combination before use.
+
+**Restricted network?** Use the [offline preview and cold-start test](OFFLINE.md).
+The default remains hybrid. Offline mode uses a bundled local policy, requires
+preloaded images and omits cloud registration and shared learning.
 
 ## Scope
 
 One HTTPS hostname per release. One NGINX worker per replica. Two Linux amd64 replicas with independent agent state, a shared memory channel inside each pod and no mounted Kubernetes credentials. A third eligible node is needed for a surge upgrade. Size memory, connections and storage from measurements. The example 10 MiB body limit and 300 second idle timeout are deliberate test settings.
 
-The chart does not deploy learning databases, a model, portal credentials or application routes. The learning service names resolve in the release namespace. Restrict workload creation there to operators who manage both the proxy and its learning endpoints. Supply compatible, privately reachable SmartSync and Shared Files Services with durable storage, access controls, tested backups and exactly one merger. Confirm both agents can contribute and consume state. Do not attach an existing production learning store to a lab deployment.
+The chart does not deploy learning databases, a model, portal credentials or application routes. In hybrid mode the learning service names resolve in the release namespace. Restrict workload creation there to operators who manage both the proxy and its learning endpoints. Supply compatible, privately reachable SmartSync and Shared Files Services with durable storage, access controls, tested backups and exactly one merger. Confirm both agents can contribute and consume state. Do not attach an existing production learning store to a lab deployment.
 
 ## Review locally
 
@@ -37,7 +41,7 @@ These checks exercise rendering, schema rejection, policy event matching and rec
    - Test user-supplied forwarding and X-Envoy-* headers at every hop. The proxy leaves some vendor headers intact. Disable downstream trust in unverified identity and routing headers.
    - Replace the documentation CIDR with the exclusive proxy range. Reject configurations that require trusting an entire shared pod network.
 5. Provide a TLS Secret with tls.crt and tls.key. Match the configured DNS name and provide a complete certificate chain. For a private issuer, set trustBundle to a ConfigMap with only the public CA chain at ca.crt. Rotate certificates and trust with versioned names and a supervised rollout. No private key is mounted in the agent.
-6. The chart installs no network policies. Before installing, deny ingress and egress by default for the hop pods and add explicit rules for the intended front end and required destinations. Confirm enforcement with both allowed and unrelated clients. Restrict egress to necessary DNS, learning, gateway and reviewed registration destinations. Local policy management does not guarantee disconnected startup. Confirm permitted registration and model access for the chosen engine. Ordinary NetworkPolicy cannot allow a DNS name by itself. Review logs and retention separately. Do not forward unsanitized event logs.
+6. The default hybrid chart installs no network policies. For the disconnected path follow [the offline instructions](OFFLINE.md). Before installing, deny ingress and egress by default for the hop pods and add explicit rules for the intended front end and required destinations. Confirm enforcement with both allowed and unrelated clients. Restrict egress to necessary DNS, learning, gateway and reviewed registration destinations. Local policy management does not guarantee disconnected startup. Confirm permitted registration and model access for the chosen engine. Ordinary NetworkPolicy cannot allow a DNS name by itself. Review logs and retention separately. Do not forward unsanitized event logs.
 
 ## Admission and failure behavior
 
@@ -51,7 +55,7 @@ This is sampled assurance. The attachment may pass traffic between an engine fai
 
 ## Restart and recovery
 
-The preview uses readiness probes only. A process exit triggers container restart. A hung process can remain unready indefinitely. Alert on sustained withdrawal and replace one replica at a time after checking available inspected capacity. Agent configuration and data volumes survive a container restart but disappear on pod replacement. Check disk limits, log growth and registration before replacing a pod. The proxy resolves the gateway Service at startup. Recheck the address and roll the proxy if the Service is recreated with a different IP.
+The preview uses readiness probes only. A process exit triggers container restart. A hung process can remain unready indefinitely. Alert on sustained withdrawal and replace one replica at a time after checking available inspected capacity. Agent configuration and data volumes survive a container restart but disappear on pod replacement. Check disk limits, log growth and registration before replacing a pod. Hybrid mode resolves the gateway Service at startup. Offline mode uses its configured IP. Recheck the address and roll the proxy if the Service is recreated with a different IP.
 
 Rotate the Secret and trust bundle using new names before expiry. The configuration checksum does not cover their contents. Expiry can withdraw both replicas at once. Prove overlap between old and new trust chains through a rolling change and a rollback. Rehearse a failed surge with registration unavailable. Keep verified pods serving and halt the rollout if a new pod cannot qualify. A rollback that needs fresh pods may fail for the same reason.
 

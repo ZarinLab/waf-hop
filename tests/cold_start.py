@@ -1,0 +1,130 @@
+"""Exercise the rendered offline pod with only loopback and preloaded images."""
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import time
+import uuid
+
+from check import render
+
+
+def docker(*args, ok=True):
+    result = subprocess.run(["docker", *args], text=True, stdout=subprocess.PIPE,
+                            check=ok, timeout=100)
+    return result.stdout.strip() if ok else result.returncode
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def wait_for(test, timeout, message):
+    until = time.monotonic() + timeout
+    while time.monotonic() < until:
+        if test():
+            return
+        time.sleep(1)
+    raise TimeoutError(message)
+
+
+def run(root, prefix):
+    docs = render("--set", "offline.enabled=true,offline.gatewayIPv4=10.0.0.42,trustBundle=local-ca")
+    pod = docs["Deployment"]["spec"]["template"]["spec"]
+    nginx, agent = pod["containers"]
+    data = docs["ConfigMap"]["data"]
+    # Substitute only the private Service address for the isolated test backend.
+    require(data["nginx.conf"].count("10.0.0.42:80") == 1, "unexpected upstream")
+    data["nginx.conf"] = data["nginx.conf"].replace("10.0.0.42:80", "127.0.0.1:80")
+    for name, contents in data.items():
+        (root / name).write_text(contents)
+    (root / "resolv.conf").write_text("nameserver " + pod["dnsConfig"]["nameservers"][0] + "\n")
+    tls = root / "tls"
+    tls.mkdir()
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                    "-subj", "/CN=app.example.invalid", "-addext", "subjectAltName=DNS:app.example.invalid",
+                    "-keyout", tls / "tls.key", "-out", tls / "tls.crt", "-days", "1"],
+                   check=True, stderr=subprocess.DEVNULL)
+    (root / "ca.crt").write_bytes((tls / "tls.crt").read_bytes())
+    net = prefix + "-net"
+    docker("run", "-d", "--pull=never", "--network=none", "--name", net,
+           "--sysctl", "net.ipv6.conf.default.router_solicitations=0",
+           "-v", f"{Path(__file__).resolve().with_name('observe.py')}:/observe.py:ro",
+           "python:3.12-slim", "python", "/observe.py")
+    # Route even hard-coded public destinations back to the packet observer.
+    # Only this short-lived setup process can change the isolated namespace.
+    docker("run", "--rm", "--pull=never", "--platform=linux/amd64", "--network=container:" + net,
+           "--cap-drop=ALL", "--cap-add=NET_ADMIN", "--security-opt=no-new-privileges",
+           "--entrypoint", "sh", agent["image"], "-ec",
+           "ip link add sink type dummy; ip addr add 192.0.2.2/32 dev sink; "
+           "ip -6 addr add 2001:db8::2/128 dev sink; ip link set sink up; "
+           "ip route add default dev sink; ip -6 route add default dev sink; sleep 3")
+    docker("exec", net, "touch", "/tmp/routes")
+    wait_for(lambda: docker("exec", net, "test", "-f", "/tmp/ready", ok=False) == 0,
+             10, "network observer not ready")
+    start = time.monotonic()
+    for container in (agent, nginx):
+        args = ["run", "-d", "--pull=never", "--platform=linux/amd64", "--ipc=none",
+                "--network=container:" + net, "--security-opt=no-new-privileges",
+                "--name", prefix + "-" + container["name"], "-v", f"{root}/resolv.conf:/etc/resolv.conf:ro"]
+        for var in container.get("env", []):
+            args += ["-e", var["name"] + "=" + var["value"]]
+        for cap, values in container["securityContext"]["capabilities"].items():
+            for value in values:
+                args += ["--cap-" + cap, value]
+        for mount in container["volumeMounts"]:
+            name, path = mount["name"], mount["mountPath"]
+            if mount.get("readOnly"):
+                src = root / mount.get("subPath", name)
+                args += ["-v", f"{src}:{path}:ro"]
+            elif name in ("ipc", "state"):
+                args += ["-v", f"{prefix}-{name}:{path}"]
+            else:
+                args += ["--tmpfs", path]
+        entry, *command = container["command"]
+        docker(*args, "--entrypoint", entry, container["image"], *command, *container["args"])
+
+    def probe(container):
+        return docker("exec", prefix + "-" + container["name"],
+                      *container["readinessProbe"]["exec"]["command"], ok=False) == 0
+
+    def status(path="/application"):
+        return docker("exec", prefix + "-agent", "python3", "-B", "-c",
+                      'import sys; sys.path.insert(0,"/opt/hop"); import check; '
+                      'print(check.request(sys.argv[1],"127.1.1.1")[0])', path)
+
+    wait_for(lambda: docker("exec", prefix + "-nginx", "test", "-f", "/run/nginx.pid", ok=False) == 0,
+             105, "proxy failed to start")
+    require(not probe(nginx), "premature admission")
+    wait_for(lambda: probe(agent), 100, "local inspection failed")
+    require(status() == "503", "gateway accessible before proxy qualification")
+    require(probe(nginx), "proxy failed to qualify")
+    require(status() == "200", "gateway unavailable")
+    # Exercise the policy's 4096-byte URL limit on an ordinary application route.
+    require(status("/application/" + "a" * 4200) == "403", "oversized URL reached gateway")
+    print("Cold admission verified with three fresh Prevent events and allow controls", flush=True)
+    for _ in range(3):
+        time.sleep(20)
+        require(probe(agent) and probe(nginx), "renewal failed")
+    docker("exec", prefix + "-agent", "sh", "-ec", "echo '{}' > /etc/cp/conf/waap/waap.policy")
+    require(not probe(agent) and not probe(nginx) and status() == "503", "policy loss did not close admission")
+    docker("exec", net, "touch", "/tmp/finish")
+    require(docker("wait", net) == "0", "network observer failed")
+    stats = json.loads(docker("logs", net))
+    print(f"Observed {time.monotonic() - start:.1f}s", stats)
+    require(stats["hits"] == ["/application"], "unexpected upstream requests")
+    require(stats["packets"] > 0 and not any(stats[k] for k in ("dns", "external", "https", "drops")),
+            "unexpected traffic or missing capture")
+
+
+if __name__ == "__main__":
+    prefix = "hop-" + uuid.uuid4().hex
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            for name in ("ipc", "state"):
+                docker("volume", "create", prefix + "-" + name)
+            run(Path(tmp).resolve(), prefix)
+        finally:
+            docker("rm", "-f", *(prefix + "-" + n for n in ("nginx", "agent", "net")), ok=False)
+            docker("volume", "rm", prefix + "-ipc", prefix + "-state", ok=False)

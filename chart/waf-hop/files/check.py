@@ -76,10 +76,15 @@ def check():
     generation = (STATE / "generation").read_text().strip()
     if not generation:
         return False
-    status = subprocess.check_output(["open-appsec-ctl", "-s"], timeout=12,
-                                     stderr=subprocess.DEVNULL)
-    if b"Policy load status: Success" not in status:
-        return False
+    if os.environ.get("HOP_OFFLINE") == "true":
+        from offline import installed
+        if not installed():
+            return False
+    else:
+        status = subprocess.check_output(["open-appsec-ctl", "-s"], timeout=12,
+                                         stderr=subprocess.DEVNULL)
+        if b"Policy load status: Success" not in status:
+            return False
     policy = json.loads(Path("/etc/cp/conf/waap/waap.policy").read_bytes())
     rules = policy["WAAP"]["WebApplicationSecurity"]
     if len(rules) != 1 or rules[0].get("webAttackMitigationMode") != "Prevent":
@@ -106,7 +111,7 @@ def verify():
     ok = False
     try:
         ok = check()
-    except (OSError, ValueError, TypeError, KeyError, IndexError,
+    except (ImportError, OSError, ValueError, TypeError, KeyError, IndexError,
             subprocess.SubprocessError, http.client.HTTPException):
         pass
     finally:

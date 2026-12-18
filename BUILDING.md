@@ -31,14 +31,19 @@ images or start the agent.
 
 ## Restricted networks
 
-A disconnected build is possible with the inputs above. The running
-preview starts the agent with `--hybrid-mode --no-upgrade`. Local policy
+For a disconnected runtime use the [offline preview](OFFLINE.md) and run
+its isolated cold-start test. Use a revision containing that feature.
+The initial revision above only supports the original hybrid runtime.
+
+A disconnected build is possible with the inputs above. The default
+hybrid preview starts the agent with `--hybrid-mode --no-upgrade`. Local policy
 and disabled upgrades do not guarantee that the process never initiates
 an external connection.
 
 Before relying on a disconnected deployment, use a disposable environment
 with external egress denied and observe DNS and connection attempts.
 Check startup with empty state, local policy loading, both the allowed
-and blocked controls, learning synchronization and a cold restart.
+and blocked controls and a cold restart. Check learning synchronization
+only in hybrid mode.
 A blocked connection is still an attempted connection. Keep the gateway
 out of service if the required inspection checks fail.
