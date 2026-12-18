@@ -1,0 +1,29 @@
+{{- if .Values.offline.enabled }}
+{{- if not .Values.offline.gatewayIPv4 }}
+{{- fail "offline.gatewayIPv4 must be the private gateway Service IPv4 address" }}
+{{- end }}
+{{- if or (not (hasSuffix "@sha256:e8f2ef2b33a6d96ad22a3289bceb44e5364d25691e82a8d881f682c3f015433a" .Values.images.agent)) (not (hasSuffix "@sha256:91db83b58cc6e8bccdbb639577144a538e7a741cf559dc5faff0163a6f0fac46" .Values.images.nginx)) }}
+{{- fail "offline mode requires the reviewed agent and attachment digests" }}
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "hop.name" . }}
+  namespace: {{ .Release.Namespace | quote }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "hop.labels" . | nindent 6 }}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.gateway.namespace | quote }}
+          podSelector:
+            matchLabels:
+              waf-hop-backend: {{ .Release.Name | quote }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.offline.gatewayTargetPort | int }}
+{{- end }}

@@ -47,6 +47,11 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
+      {{- if .Values.offline.enabled }}
+      dnsPolicy: None
+      dnsConfig:
+        nameservers: ["127.0.0.1"]
+      {{- end }}
       terminationGracePeriodSeconds: 90
       nodeSelector:
         kubernetes.io/os: linux
@@ -61,12 +66,23 @@ spec:
       containers:
         - name: nginx
           image: {{ .Values.images.nginx | quote }}
+          {{- if .Values.offline.enabled }}
+          imagePullPolicy: Never
+          {{- end }}
           command: ["/bin/sh", "-ec"]
           args:
             - |
               rm -f /run/hop-admitted /state/verified
               cat /proc/sys/kernel/random/uuid > /state/new
               mv /state/new /state/generation
+              {{- if .Values.offline.enabled }}
+              remaining=90
+              until test -S /dev/shm/check-point/cp-nano-attachment-registration; do
+                test "$remaining" -gt 0 || exit 1
+                remaining=$((remaining - 1))
+                sleep 1
+              done
+              {{- end }}
               exec nginx -c /opt/hop/nginx.conf -g 'daemon off;'
           securityContext:
             allowPrivilegeEscalation: false
@@ -108,24 +124,35 @@ spec:
             - {name: runtime, mountPath: /opt/hop/{{ $file }}, subPath: {{ $file }}, readOnly: true}
             {{- end }}
             - {name: tls, mountPath: /tls, readOnly: true}
-            - {name: ipc, mountPath: /dev/shm/check-point}
+            - {name: ipc, mountPath: /dev/shm{{ if not .Values.offline.enabled }}/check-point{{ end }}}
             - {name: state, mountPath: /state}
         - name: agent
           image: {{ .Values.images.agent | quote }}
+          {{- if .Values.offline.enabled }}
+          imagePullPolicy: Never
+          {{- end }}
           command: ["/bin/sh", "-ec"]
           args:
             - |
               rm -f /state/verified
+              {{- if .Values.offline.enabled }}
+              exec python3 -I /opt/hop/offline.py
+              {{- else }}
               exec /cp-nano-agent --hybrid-mode --no-upgrade
+              {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: {drop: ["NET_RAW"]}
           env:
+            {{- if .Values.offline.enabled }}
+            - {name: HOP_OFFLINE, value: "true"}
+            {{- else }}
             - {name: registered_server, value: NGINX}
             - {name: autoPolicyLoad, value: "true"}
             - {name: LOCAL_TUNING_ENABLED, value: "false"}
             - {name: LEARNING_HOST, value: {{ .Values.learning.merger | quote }}}
             - {name: SHARED_STORAGE_HOST, value: {{ .Values.learning.storage | quote }}}
+            {{- end }}
             - {name: HOP_HOST, value: {{ .Values.host | quote }}}
           readinessProbe:
             exec:
@@ -142,11 +169,16 @@ spec:
             limits: {memory: 4Gi}
           volumeMounts:
             - {name: runtime, mountPath: /opt/hop/check.py, subPath: check.py, readOnly: true}
+            {{- if .Values.offline.enabled }}
+            {{- range $file := list "offline.py" "offline.json" }}
+            - {name: runtime, mountPath: /opt/hop/{{ $file }}, subPath: {{ $file }}, readOnly: true}
+            {{- end }}
+            {{- end }}
             {{- with .Values.trustBundle }}
             - {name: trust, mountPath: /opt/hop/ca.crt, subPath: ca.crt, readOnly: true}
             {{- end }}
             - {name: policy, mountPath: /ext/appsec/local_policy.yaml, subPath: local_policy.yaml, readOnly: true}
-            - {name: ipc, mountPath: /dev/shm/check-point}
+            - {name: ipc, mountPath: /dev/shm{{ if not .Values.offline.enabled }}/check-point{{ end }}}
             - {name: state, mountPath: /state}
             - {name: conf, mountPath: /etc/cp/conf}
             - {name: data, mountPath: /etc/cp/data}
@@ -158,6 +190,10 @@ spec:
             items:
               - {key: nginx.conf, path: nginx.conf}
               - {key: check.py, path: check.py}
+              {{- if .Values.offline.enabled }}
+              - {key: offline.py, path: offline.py}
+              - {key: offline.json, path: offline.json}
+              {{- end }}
               - {key: gate.js, path: gate.js}
               - {key: __hop_allow.txt, path: __hop_allow.txt}
               - {key: __hop_block.txt, path: __hop_block.txt}
