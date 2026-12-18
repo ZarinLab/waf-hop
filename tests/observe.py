@@ -27,6 +27,8 @@ def observe():
     while not Path("/tmp/routes").exists():
         time.sleep(0.1)
     with socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(3)) as capture:
+        # Leave room for bursts while the host schedules the observer.
+        capture.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 * 1024 * 1024)
         capture.settimeout(0.1)
         # Confirm that attempted connections are visible before starting the workloads.
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as canary:
