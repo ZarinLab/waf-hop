@@ -1,0 +1,54 @@
+name: Security
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '11 6 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install verified Trivy
+        run: scripts/install-trivy.sh
+      - name: Scan for secrets without logging matches
+        run: |
+          trivy fs --scanners secret --format json -o "$RUNNER_TEMP/secrets.json" .
+          jq -e '[.Results[]?.Secrets[]?] | length == 0' "$RUNNER_TEMP/secrets.json"
+      - name: Run actionlint, ShellCheck and OpenGrep
+        if: success() || failure()
+        run: scripts/scan-source.sh
+
+  runtime:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install verified Trivy
+        run: scripts/install-trivy.sh
+      - name: Stage verified Helm
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --proto '=https' --retry 3 https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz -o helm.tgz
+          echo '6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656  helm.tgz' | sha256sum -c -
+          tar xzf helm.tgz linux-amd64/helm
+          echo "$RUNNER_TEMP/linux-amd64" >> "$GITHUB_PATH"
+      - name: Scan both rendered modes and the pinned upstream images
+        shell: bash
+        run: |
+          python3 tests/test_findings.py > "$RUNNER_TEMP/comparison-test.log"
+          scripts/scan-runtime.sh
