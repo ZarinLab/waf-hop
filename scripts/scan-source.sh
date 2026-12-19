@@ -11,7 +11,7 @@ fetch https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1
     lint.tgz 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
 tar xzf "$tmp/lint.tgz" -C "$tmp" actionlint
 "$tmp/actionlint" .github/workflows/*.yml
-shellcheck scripts/*.sh
+shellcheck scripts/*.sh images/*.sh
 
 fetch https://github.com/opengrep/opengrep/releases/download/v2.2.0/opengrep_linux_x86 \
     opengrep c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74
@@ -26,6 +26,7 @@ for group in bash yaml/github-actions python/lang/security javascript/lang/secur
 done
 "$tmp/opengrep" scan --enable-interfile --disable-nosem --no-git-ignore --exclude=.git --exclude=chart/waf-hop/templates \
     --json "${rules[@]}" . > "$tmp/code.json"
+jq -c '.errors[] | {path,level,line:.spans[0].start.line}' "$tmp/code.json"
 jq -c '.results[] | {severity:.extra.severity,rule:.check_id,file:.path,line:.start.line}' "$tmp/code.json"
 jq -e '(.paths.scanned | length > 0) and (.errors | length == 0) and
     all(.results[]; .extra.severity != "ERROR")' "$tmp/code.json"

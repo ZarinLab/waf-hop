@@ -2,7 +2,7 @@
 {{- if not .Values.offline.gatewayIPv4 }}
 {{- fail "offline.gatewayIPv4 must be the private gateway Service IPv4 address" }}
 {{- end }}
-{{- if or (not (hasSuffix "@sha256:e8f2ef2b33a6d96ad22a3289bceb44e5364d25691e82a8d881f682c3f015433a" .Values.images.agent)) (not (hasSuffix "@sha256:91db83b58cc6e8bccdbb639577144a538e7a741cf559dc5faff0163a6f0fac46" .Values.images.nginx)) }}
+{{- if or (not (hasSuffix "@sha256:8b621a919e415cf23bb6869cf448ec33007874376a174710aab6cbbfa080ea47" .Values.images.agent)) (not (hasSuffix "@sha256:42d03c094a156f4c99ec784ef6ff09f2b3288b64c52e9509cfadea7bc1a2c2d2" .Values.images.nginx)) }}
 {{- fail "offline mode requires the reviewed agent and attachment digests" }}
 {{- end }}
 apiVersion: networking.k8s.io/v1

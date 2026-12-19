@@ -8,22 +8,15 @@ helm template edge chart/waf-hop --namespace inspection --set offline.enabled=fa
 trivy config --skip-check-update --format json -o "$work/manifests.json" "$work/rendered"
 jq -e '([.Results[].Target] | sort) == ["hybrid.yaml","offline.yaml"]' "$work/manifests.json"
 jq -c '.Results[] | .Target as $file | .Misconfigurations[]? | {file:$file,ID,Severity,Message}' "$work/manifests.json"
-jq -r '.Results[] | .Target as $file | .Misconfigurations[]? |
-    select(.Severity == "HIGH" or .Severity == "CRITICAL") | [$file,.Severity,.ID,.Message] | @tsv' \
-    "$work/manifests.json" > "$work/findings"
-
 awk '$1 == "image:" {gsub(/"/,"",$2);print $2}' "$work"/rendered/*.yaml | LC_ALL=C sort -u > "$work/images"
 test "$(wc -l < "$work/images")" -eq 2
 while IFS= read -r image; do
-    [[ "$image" =~ ^ghcr.io/openappsec/(agent|nginx-attachment)@sha256:[a-f0-9]{64}$ ]]
+    [[ "$image" =~ ^ghcr\.io/zarinlab/waf-hop-(agent|nginx)@sha256:[a-f0-9]{64}$ ]]
+    report="$work/${BASH_REMATCH[1]}.json"
     docker pull --platform linux/amd64 "$image"
-    trivy image --platform linux/amd64 --image-src docker --scanners vuln --format json -o "$work/image.json" "$image"
-    jq -e 'any(.Results[]; .Type == "alpine")' "$work/image.json"
-    jq -c '.Results[].Vulnerabilities[]? | {Severity,VulnerabilityID,PkgName,InstalledVersion,FixedVersion}' "$work/image.json"
-    jq -r --arg img "$image" '.Results[].Vulnerabilities[]? |
-        select(.Severity == "HIGH" or .Severity == "CRITICAL") |
-        [$img,.Severity,.VulnerabilityID,.PkgName,.InstalledVersion] | @tsv' "$work/image.json" >> "$work/findings"
+    trivy image --platform linux/amd64 --image-src docker --scanners vuln --format json -o "$report" "$image"
+    jq -e 'any(.Results[]; .Type == "alpine")' "$report"
+    jq -c '.Results[].Vulnerabilities[]? | {Severity,VulnerabilityID,PkgName,InstalledVersion,FixedVersion}' "$report"
 done < "$work/images"
 trivy version
-# Exact comparisons preserve duplicate findings. Critical findings always fail.
-python3 scripts/check-findings.py "$work/findings"
+python3 scripts/check-findings.py "$work/manifests.json" "$work/agent.json" "$work/nginx.json"

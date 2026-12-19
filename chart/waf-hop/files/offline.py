@@ -1,9 +1,8 @@
-"""Install the pinned local engine and run its data plane only."""
+"""Configure the preinstalled engine and run its data plane only."""
 import hashlib
 import json
 import os
 from pathlib import Path
-import subprocess
 
 CONF = Path("/etc/cp/conf")
 WD = Path("/etc/cp/watchdog")
@@ -78,12 +77,6 @@ def main():
                       HOME="/root", registered_server="NGINX", OPENAPPSEC_NANO_AGENT="TRUE",
                       LOCAL_TUNING_ENABLED="false", TUNING_HOST="127.0.0.2",
                       SHARED_STORAGE_HOST="127.0.0.2", LEARNING_HOST="127.0.0.2")
-    os.chdir("/nano-service-installers")
-    subprocess.run(["./install-cp-nano-agent.sh", "--install", "--container_mode",
-                    "--skip_registration", "--offline_mode", "--ignore", "all"], check=True)
-    subprocess.run(["./install-cp-nano-attachment-registration-manager.sh", "--install"], check=True)
-    subprocess.run(["./install-cp-nano-agent-cache.sh", "--install"], check=True)
-    subprocess.run(["./install-cp-nano-service-http-transaction-handler.sh", "--install"], check=True)
     configure()
     (CONF / "agent_details.json").write_text(json.dumps(DETAILS))
     for name, section in policy.items():
@@ -97,7 +90,7 @@ def main():
     Path("/dev/shm").chmod(0o1777)
     (WD / "wd.services.stop").touch()
     (WD / "wd.startup").touch()
-    os.execv("/etc/cp/watchdog/cp-nano-watchdog", ["cp-nano-watchdog"])
+    os.execv("/bin/sh", ["sh", str(WD / "cp-nano-watchdog")])
 
 
 if __name__ == "__main__":

@@ -49,9 +49,11 @@ helm template edge chart/waf-hop --namespace inspection \
 
 ## Runtime behavior
 
-The agent installs the local attachment registrar, cache and transaction
-handler from the image. It starts a restricted watchdog without the cloud
-orchestrator, updater or forwarder. Telemetry outputs are disabled. The
+The [image build](BUILDING.md#rebuild-the-runtime-images) installs the local
+attachment registrar, cache and transaction handler. At startup the agent
+copies configuration from the read-only image to pod-local volumes. It
+starts a restricted watchdog without the cloud orchestrator, updater or
+forwarder. Telemetry outputs are disabled. The
 engine can still poll for optional tuning on loopback (`127.0.0.2`). Keep
 that address unused. There is no SmartSync, shared storage, cloud logging
 or automatic model update. Local events and temporary state need appropriate

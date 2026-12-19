@@ -52,6 +52,20 @@ kubectl --context "${LAB_CONTEXT:?}" -n inspection get endpointslices \
 
 The chart uses readiness probes only. A process exit triggers restart, while a hung process can remain unready indefinitely. Alert on sustained withdrawal, absent learning updates, certificate expiry and loss of event delivery. NGINX access logging is off. Arrange separate traffic measurements and review retention before collecting logs. Never send raw events to a public issue.
 
+## Upgrade to 0.1.1
+
+Stage the new chart and both pinned Linux amd64 images as a unit. The old
+agent lacks the preinstalled files required for a read-only root. Remove
+previous image overrides or update both mirrors to the new digests. Avoid
+`--reuse-values`. Keep the previous images and matching chart for rollback.
+
+Check that the runtime supports the default seccomp profile. Allow space
+for pod-local configuration, logs, scratch files, watch state and NGINX
+cache. Render both sets of values before upgrading. Require successful
+admission, a local block and a normal gateway response on a test route
+before moving traffic. For hybrid mode, separately verify registration
+and learning in an authorized environment.
+
 ## Upgrade from 0.1.0-alpha.1
 
 Version 0.1.0 defaults to offline inspection. A saved `offline.enabled=false` can survive an upgrade with `--reuse-values`. Review the effective values and choose the mode explicitly.

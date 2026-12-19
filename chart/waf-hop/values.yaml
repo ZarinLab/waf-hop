@@ -12,8 +12,8 @@ learning:
   storage: waf-shared-storage-svc
 # Review current package findings before selecting images.
 images:
-  agent: ghcr.io/openappsec/agent@sha256:e8f2ef2b33a6d96ad22a3289bceb44e5364d25691e82a8d881f682c3f015433a
-  nginx: ghcr.io/openappsec/nginx-attachment@sha256:91db83b58cc6e8bccdbb639577144a538e7a741cf559dc5faff0163a6f0fac46
+  agent: ghcr.io/zarinlab/waf-hop-agent@sha256:8b621a919e415cf23bb6869cf448ec33007874376a174710aab6cbbfa080ea47
+  nginx: ghcr.io/zarinlab/waf-hop-nginx@sha256:42d03c094a156f4c99ec784ef6ff09f2b3288b64c52e9509cfadea7bc1a2c2d2
 # Optional ConfigMap with public CA certificates in ca.crt for the local probe.
 trustBundle: ""
 # Offline by default. Supply the private Service IP and its pod port.
