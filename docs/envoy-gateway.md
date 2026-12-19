@@ -15,11 +15,11 @@ This walkthrough maps the [reference manifests](../examples/envoy-gateway.yaml) 
 
 ### 1. Isolate the lab first
 
-Use dedicated namespaces and a network plugin that enforces [Kubernetes NetworkPolicy](https://kubernetes.io/docs/concepts/services-networking/network-policies/). Establish default denial before creating listeners or routes. Keep the existing inspected path separate and serving. The chart itself creates no network policies.
+Use dedicated namespaces and a network plugin that enforces [Kubernetes NetworkPolicy](https://kubernetes.io/docs/concepts/services-networking/network-policies/). Establish default denial before creating listeners or routes. Keep the existing inspected path separate and serving. The steps below describe the default hybrid mode. For [offline mode](../OFFLINE.md) keep ingress isolation, omit learning and DNS, and use the chart’s gateway-only egress rule.
 
-- Allow the intended client path to the proxy pods on TCP 8443. Limit proxy egress to required DNS, gateway, learning and approved registration or model destinations. Standard NetworkPolicy cannot allow a hostname directly. Check what happens on cold start if a destination is unavailable.
+- Allow the intended client path to the proxy pods on TCP 8443. In hybrid mode limit proxy egress to required DNS, gateway, learning and approved registration or model destinations. Standard NetworkPolicy cannot allow a hostname directly. Check what happens on cold start if a destination is unavailable.
 - Limit creation of workloads, policies and routes in all three namespaces. Restrict access to the backend to the intended gateway pods. Review every additional allow policy, Service, node path and exposed address for bypasses.
-- Prepare isolated SmartSync and Shared Files Services in `inspection` with durable lab storage and one merger. Never connect them to a live learning store. See the [chart settings](../chart/waf-hop/README.md) for names and dependencies.
+- For hybrid mode prepare isolated SmartSync and Shared Files Services in `inspection` with durable lab storage and one merger. Never connect them to a live learning store. See the [chart settings](../chart/waf-hop/README.md) for names and dependencies.
 
 ### 2. Find the data plane
 
@@ -41,7 +41,7 @@ kubectl --context "${LAB_CONTEXT:?}" -n envoy-gateway-system get endpointslices 
   -l "kubernetes.io/service-name=${GATEWAY_SERVICE:?}" -o wide
 ```
 
-The example sends HTTP to **Service port 80**. The NetworkPolicy uses **pod port 10080**. Check how the network plugin handles address translation. Use the actual destination port for enforcement. Keep the namespace and pod selectors together in a single `from` entry so both must match. This policy selects the **gateway** pods and only covers ingress to them.
+The example sends HTTP to **Service port 80**. The NetworkPolicy uses **pod port 10080**. Check how the network plugin handles address translation. Use the actual destination port for enforcement. Keep the namespace and pod selectors together in a single `from` entry so both must match. This policy selects the **gateway** pods and only covers ingress to them. For offline release `edge`, label the gateway pods `waf-hop-backend=edge` and set `offline.gatewayTargetPort` to the verified pod port. Use the Service IP for `offline.gatewayIPv4`.
 
 ### 3. Configure trust and routing
 

@@ -1,13 +1,13 @@
 # Inspection, recovery and rollback
 
-Use synthetic traffic and isolated storage. Keep the previous inspected path healthy throughout the evaluation. A successful Helm render or a Ready pod alone cannot establish application safety.
+Use synthetic traffic and isolated storage. Learning, registration and model download checks apply to hybrid mode only. For [offline mode](../OFFLINE.md), verify preloaded images, policy integrity, gateway IP and egress restrictions on every cold start. Keep the previous inspected path healthy throughout the evaluation. A successful Helm render or a Ready pod alone cannot establish application safety.
 
 ## What readiness measures
 
 The [agent check](../chart/waf-hop/files/check.py) and [NGINX admission check](../chart/waf-hop/files/gate.js) share a small record of the last successful verification, called a receipt.
 
 1. NGINX clears prior admission and creates a new generation ID on startup. The agent also clears the receipt at startup.
-2. The agent checks the policy load status and looks for one compiled web rule in `Prevent` mode. The chart's local policy uses `prevent-learn`.
+2. Hybrid mode checks the policy load status. Offline mode verifies the installed policy sections, service list, identity and attachment settings. Both look for one compiled web rule in `Prevent` mode. The chart's local policy uses `prevent-learn`.
 3. Each sample uses a random loopback source. A local HTTPS request to `/__hop_block.txt` must return 403 and produce a fresh `Prevent` event matching the source, host, method and path. Then `/__hop_allow.txt` must return 200 and `ok`. The block uses an explicit URL drop exception. Neither request reaches the application.
 4. A cold check requires three samples with the same generation ID. A renewal needs one sample if the receipt is still fresh for that generation at both ends of the check. The agent writes the ID and timestamp after success.
 5. The proxy probe checks the receipt, generation and attachment socket, writes local admission and expects 204 on `127.0.0.1:18080/ready`. For each new application request, NGINX checks that the local ID matches the receipt and that the receipt is less than 75 seconds old.
@@ -26,11 +26,11 @@ Record the chart revision, both image digests, gateway versions, sanitized outco
 
 | Exercise | Evidence to collect |
 | --- | --- |
-| Cold start | No backend request before admission. Check both local controls and verify the selected engine's compiled policy, status text and event fields. Repeat with registration and downloads unavailable. |
+| Cold start | No backend request before admission. Check both local controls and verify the selected engine's compiled policy and event fields. In hybrid mode check the status text. Repeat with registration and downloads unavailable. |
 | Application traffic | Check expected responses, authentication boundaries, redirects, WebSockets, idle connections and upload checksums around the 10 MiB limit. Compare latency, error rates and throughput with the existing inspected path. |
 | Detection | Use a separate, approved synthetic corpus with expected allowed and blocked outcomes. Confirm blocked requests stay out of the backend and sanitized events arrive. Record unexpected blocks and misses. |
 | Isolation | Verify client identity and HTTPS scheme. Reject wrong hostnames, untrusted forwarded headers and direct gateway or backend access. See the [gateway walkthrough](envoy-gateway.md). |
-| Learning | Observe two complete scheduled merge windows. Verify both agents contribute and consume updated state. Back up the isolated store, restore into a separate empty lab store and verify recovery with a single merger. |
+| Hybrid learning | Observe two complete scheduled merge windows. Verify both agents contribute and consume updated state. Back up the isolated store, restore into a separate empty lab store and verify recovery with a single merger. |
 | Failure and drain | Restart each component separately, then simulate loss of one replica or node. Measure withdrawal, recovery and the effect on long-lived connections. Check the remaining replica's capacity. |
 | Rotation and rollback | Verify overlapping trust, a failed surge and restoration of the prior inspected version. Check admission, traffic and learning again after recovery. |
 
@@ -46,9 +46,9 @@ kubectl --context "${LAB_CONTEXT:?}" -n inspection get endpointslices \
 ```
 
 - **Pending pod** — Check required anti-affinity, Linux amd64 placement and spare CPU and memory. A surge needs a third eligible node.
-- **No initial receipt** — Check Service DNS, registration, certificate name, chain, expiry, time synchronization, local policy compilation and the attachment socket. The agent must trust the serving certificate.
+- **No initial receipt** — Check the selected mode’s prerequisites, certificate name, chain, expiry, time synchronization, local policy compilation and the attachment socket. The agent must trust the serving certificate.
 - **Intermittent 503s** — Check event delay and rotation under load. The agent searches up to 512 KiB per log for the fresh block event. Check log growth and disk pressure. Never fabricate a receipt or relax enforcement to recover.
-- **Ready but application unreachable** — Check the private listener, route, endpoints and network policies. The readiness probes never contact the backend. NGINX resolves the Service at startup. If its IP changed, plan a supervised proxy rollout.
+- **Ready but application unreachable** — Check the private listener, route, endpoints and network policies. The readiness probes never contact the backend. Hybrid mode resolves the Service at startup. Offline mode uses the configured Service IP. If its IP changed, plan a supervised proxy rollout.
 
 The chart uses readiness probes only. A process exit triggers restart, while a hung process can remain unready indefinitely. Alert on sustained withdrawal, absent learning updates, certificate expiry and loss of event delivery. NGINX access logging is off. Arrange separate traffic measurements and review retention before collecting logs. Never send raw events to a public issue.
 

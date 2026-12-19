@@ -18,6 +18,8 @@ With PyYAML installed for `python3`, use `./scripts/check.sh` directly. The scri
 | [Python tests](tests/check.py) | Rendered resources, invalid settings, gateway wiring, reference coverage and simulated readiness checks |
 | [JavaScript tests](tests/gate.mjs) | Request admission with fresh, stale, malformed and missing state |
 
+For changes to disconnected operation, also run the [isolated cold-start test](OFFLINE.md#run-the-cold-start-test) with preloaded images.
+
 ## Prepare a pull request
 
 - Keep one change per pull request. Explain the behavior, the risks and how to reproduce the result.

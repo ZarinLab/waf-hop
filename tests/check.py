@@ -108,6 +108,64 @@ class Chart(unittest.TestCase):
         self.assertEqual(mount["mountPath"], "/opt/hop/ca.crt")
         self.assertTrue(mount["readOnly"])
 
+    def test_disconnected(self):
+        docs = render("--set", "offline.enabled=true,offline.gatewayIPv4=10.0.0.42,offline.gatewayTargetPort=8080")
+        pod = docs["Deployment"]["spec"]["template"]["spec"]
+        self.assertEqual(pod["dnsPolicy"], "None")
+        self.assertEqual(pod["dnsConfig"], {"nameservers": ["127.0.0.1"]})
+        for c in pod["containers"]:
+            self.assertEqual(c["imagePullPolicy"], "Never")
+            self.assertIn("/dev/shm", [m["mountPath"] for m in c["volumeMounts"]])
+        agent = pod["containers"][1]
+        self.assertIn("/opt/hop/offline.py", agent["args"][0])
+        self.assertNotIn("hybrid", str(pod))
+        self.assertEqual({e["name"]: e["value"] for e in agent["env"]},
+                         {"HOP_OFFLINE": "true", "HOP_HOST": probe.HOST})
+        egress = docs["NetworkPolicy"]["spec"]
+        self.assertEqual(egress["podSelector"]["matchLabels"], docs["Service"]["spec"]["selector"])
+        self.assertEqual(egress["policyTypes"], ["Egress"])
+        rule, = egress["egress"]
+        self.assertEqual(rule["ports"], [{"protocol": "TCP", "port": 8080}])
+        peer, = rule["to"]
+        self.assertEqual(peer["namespaceSelector"]["matchLabels"], {"kubernetes.io/metadata.name": "private-gateway"})
+        self.assertEqual(peer["podSelector"]["matchLabels"], {"waf-hop-backend": "edge"})
+        data = docs["ConfigMap"]["data"]
+        self.assertIn("server 10.0.0.42:80;", data["nginx.conf"])
+        self.assertNotIn(".svc", data["nginx.conf"])
+        spec = importlib.util.spec_from_file_location("offline", CHART / "files/offline.py")
+        offline = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(offline)
+        with tempfile.TemporaryDirectory() as tmp:
+            offline.POLICY = Path(tmp) / "policy"
+            offline.SOURCE = Path(tmp) / "source"
+            offline.POLICY.write_text(data["offline.json"])
+            offline.SOURCE.write_text(data["local_policy.yaml"])
+            policy = offline.load_policy()
+            web, = policy["waap"]["WAAP"]["WebApplicationSecurity"]
+            self.assertTrue(web["webAttackMitigation"])
+            self.assertEqual(web["webAttackMitigationMode"], "Prevent")
+            override, = web["overrides"]
+            self.assertEqual(override["parsedMatch"]["value"], probe.BLOCK.replace(".", "[.]"))
+            self.assertEqual(override["parsedBehavior"], [{"action": "reject"}])
+            for trigger in policy["triggers"]["rulebase"]["log"]:
+                self.assertFalse(trigger["logToCloud"])
+            for path in (offline.POLICY, offline.SOURCE):
+                original = path.read_bytes()
+                path.write_bytes(original + b" ")
+                with self.assertRaises(ValueError):
+                    offline.load_policy()
+                path.write_bytes(original)
+
+    def test_disconnected_invalid(self):
+        for address in ("", "1.1.1.1", "169.254.169.254", "10.0.0.999", "10.1.1.1:80",
+                        "10.0.0.1;return 200", "127.0.0.1", "172.32.0.1", "::1", "backend.local"):
+            with self.subTest(address=address):
+                render("--set", "offline.enabled=true,offline.gatewayIPv4=" + address, valid=False)
+        for v in ("offline.gatewayTargetPort=65536", "offline.gatewayTargetPort=0", "offline.cloud=true",
+                  "images.agent=local/agent@sha256:" + "a"*64, "images.nginx=local/proxy@sha256:" + "a"*64):
+            render("--set", "offline.enabled=true,offline.gatewayIPv4=192.168.1.2," + v, valid=False)
+        render("--set-string", "offline.enabled=true", valid=False)
+
     def test_invalid(self):
         for v in ("host=*.invalid", "host=app.example.invalid;return 200", "gateway.port=0",
                   "gateway.port=65536", "gateway.service=a/b", "images.agent=vendor:latest",
@@ -168,7 +226,7 @@ class Chart(unittest.TestCase):
         self.assertCountEqual(documented, list(keys(defaults)))
 
     def test_relative_links(self):
-        guides = [ROOT / "README.md", ROOT / "CONTRIBUTING.md", CHART / "README.md"]
+        guides = [*ROOT.glob("*.md"), CHART / "README.md"]
         for page in [*guides, *sorted((ROOT / "docs").glob("*.md"))]:
             for link in re.findall(r"\]\(([^)]+)\)", page.read_text()):
                 if link.startswith(("https://", "#")):

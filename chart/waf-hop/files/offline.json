@@ -1,0 +1,245 @@
+{
+    "accessControlV2": {
+        "rulebase": {
+            "accessControl": [],
+            "traditionalFirewall": [],
+            "l4firewall": [],
+            "rateLimit": []
+        }
+    },
+    "waap": {
+        "WAAP": {
+            "WebAPISecurity": [],
+            "WebApplicationSecurity": [
+                {
+                    "context": "All()",
+                    "webAttackMitigation": true,
+                    "webAttackMitigationSeverity": "High",
+                    "webAttackMitigationAction": "Balanced",
+                    "webAttackMitigationMode": "Prevent",
+                    "practiceAdvancedConfig": {
+                        "httpHeaderMaxSize": 16384,
+                        "httpIllegalMethodsAllowed": 0,
+                        "httpRequestBodyMaxSize": 10240,
+                        "jsonMaxObjectDepth": 40,
+                        "urlMaxSize": 4096
+                    },
+                    "csrfProtection": "Disabled",
+                    "openRedirect": "Disabled",
+                    "errorDisclosure": "Disabled",
+                    "practiceId": "c7a0957b-01d8-46f4-b09c-75f2eaef1016",
+                    "practiceName": "local_policy/web",
+                    "assetId": "Any",
+                    "assetName": "Any",
+                    "ruleId": "Any",
+                    "ruleName": "Any",
+                    "schemaValidation": false,
+                    "schemaValidation_v2": "Disabled",
+                    "oas": [],
+                    "schemaValidationEnforceLevel": "fullSchema",
+                    "triggers": [
+                        {
+                            "$triggerType": "log",
+                            "id": "3fee0731-fcd0-40a1-b76c-41ee8ebc3419",
+                            "name": "local_policy/blocks",
+                            "log": {
+                                "context": "triggerId(3fee0731-fcd0-40a1-b76c-41ee8ebc3419)",
+                                "triggerName": "local_policy/blocks",
+                                "triggerType": "log",
+                                "verbosity": "Standard",
+                                "acAllow": false,
+                                "acDrop": true,
+                                "complianceViolations": false,
+                                "complianceWarnings": false,
+                                "extendLoggingMinSeverity": "high",
+                                "extendLogging": true,
+                                "logToAgent": true,
+                                "logToCef": false,
+                                "logToCloud": false,
+                                "logTolocalTuning": false,
+                                "logToSyslog": false,
+                                "responseBody": false,
+                                "responseCode": false,
+                                "tpDetect": true,
+                                "tpPrevent": true,
+                                "webBody": false,
+                                "webHeaders": false,
+                                "webRequests": false,
+                                "webUrlPath": true,
+                                "webUrlQuery": false,
+                                "urlForSyslog": ":514",
+                                "urlForCef": ":0",
+                                "formatLoggingOutput": false
+                            }
+                        }
+                    ],
+                    "applicationUrls": "http://*:*",
+                    "overrides": [
+                        {
+                            "id": "a62b0540-8538-4a5a-bcc5-329216f88c86",
+                            "parsedBehavior": [
+                                {
+                                    "action": "reject"
+                                }
+                            ],
+                            "parsedMatch": {
+                                "operator": "basic",
+                                "tag": "url",
+                                "value": "/__hop_block[.]txt"
+                            }
+                        }
+                    ],
+                    "trustedSources": [
+                        {
+                            "id": "d2d66a0f-ded7-4d58-8dff-ec8b292bad58",
+                            "name": "",
+                            "numOfSources": 0,
+                            "sourcesIdentifiers": [],
+                            "parameterType": "TrustedSource"
+                        }
+                    ],
+                    "waapParameters": [],
+                    "botProtection": false,
+                    "antiBot": {
+                        "injected": [],
+                        "validated": []
+                    },
+                    "botProtection_v2": "Detect"
+                }
+            ]
+        }
+    },
+    "triggers": {
+        "rulebase": {
+            "log": [
+                {
+                    "context": "triggerId(3fee0731-fcd0-40a1-b76c-41ee8ebc3419)",
+                    "triggerName": "local_policy/blocks",
+                    "triggerType": "log",
+                    "verbosity": "Standard",
+                    "acAllow": false,
+                    "acDrop": true,
+                    "complianceViolations": false,
+                    "complianceWarnings": false,
+                    "extendLoggingMinSeverity": "high",
+                    "extendLogging": true,
+                    "logToAgent": true,
+                    "logToCef": false,
+                    "logToCloud": false,
+                    "logTolocalTuning": false,
+                    "logToSyslog": false,
+                    "responseBody": false,
+                    "responseCode": false,
+                    "tpDetect": true,
+                    "tpPrevent": true,
+                    "webBody": false,
+                    "webHeaders": false,
+                    "webRequests": false,
+                    "webUrlPath": true,
+                    "webUrlQuery": false,
+                    "urlForSyslog": ":514",
+                    "urlForCef": ":0",
+                    "formatLoggingOutput": false
+                }
+            ],
+            "webUserResponse": [
+                {
+                    "context": "triggerId(3e222c71-7996-41ce-b8cd-1f0227fd24e8)",
+                    "triggerName": "local_policy/blocked",
+                    "details level": "response-code-only",
+                    "response body": "",
+                    "response code": 403,
+                    "response title": ""
+                }
+            ]
+        }
+    },
+    "rules": {
+        "rulebase": {
+            "rulesConfig": [
+                {
+                    "assetId": "Any",
+                    "assetName": "Any",
+                    "ruleId": "Any",
+                    "ruleName": "Any",
+                    "context": "All()",
+                    "priority": 1,
+                    "isCleanup": false,
+                    "parameters": [
+                        {
+                            "parameterId": "a62b0540-8538-4a5a-bcc5-329216f88c86",
+                            "parameterName": "local_policy/inspection-check",
+                            "parameterType": "Exception"
+                        }
+                    ],
+                    "practices": [
+                        {
+                            "practiceId": "c7a0957b-01d8-46f4-b09c-75f2eaef1016",
+                            "practiceName": "local_policy/web",
+                            "practiceType": "WebApplication"
+                        }
+                    ],
+                    "triggers": [
+                        {
+                            "triggerId": "3fee0731-fcd0-40a1-b76c-41ee8ebc3419",
+                            "triggerName": "local_policy/blocks",
+                            "triggerType": "log"
+                        },
+                        {
+                            "triggerId": "3e222c71-7996-41ce-b8cd-1f0227fd24e8",
+                            "triggerName": "local_policy/blocked",
+                            "triggerType": "WebUserResponse"
+                        }
+                    ],
+                    "zoneId": "",
+                    "zoneName": ""
+                }
+            ],
+            "usersIdentifiers": []
+        }
+    },
+    "ips": {
+        "IPS": {
+            "IpsProtections": []
+        }
+    },
+    "exceptions": {
+        "rulebase": {
+            "exception": [
+                {
+                    "context": "Any(parameterId(a62b0540-8538-4a5a-bcc5-329216f88c86))",
+                    "exceptions": [
+                        {
+                            "behavior": {
+                                "key": "action",
+                                "value": "reject",
+                                "id": "a62b0540-8538-4a5a-bcc5-329216f88c86"
+                            },
+                            "match": {
+                                "key": "url",
+                                "op": "equals",
+                                "type": "condition",
+                                "value": [
+                                    "/__hop_block[.]txt"
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    "snort": {
+        "IPSSnortSigs": {
+            "VersionId": "LocalVersion",
+            "SnortProtections": [],
+            "protections": []
+        }
+    },
+    "fileSecurity": {
+        "FileSecurity": {
+            "FileSecurityProtections": []
+        }
+    },
+    "version": "1001"
+}
