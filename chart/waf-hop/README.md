@@ -2,6 +2,8 @@
 
 This chart exposes one hostname through a private HTTPS Service. It requires Kubernetes 1.27 or later and Linux amd64 nodes. The minimum version comes from the chart metadata. Live compatibility still needs verification.
 
+Use one private downstream HTTP Service. For an Ingress controller, select the Service that receives traffic for your `Ingress` rules. For a Gateway API implementation, select the data-plane Service for the `Gateway` listener attached to your `HTTPRoute` resources. In both cases the `gateway.*` settings refer to that Service. Route configuration stays with the controller.
+
 ## Values
 
 Helm merges overrides with the defaults in `values.yaml`. The chart rejects unknown keys. Use a release name without dots. The example uses release `edge` in namespace `inspection`.

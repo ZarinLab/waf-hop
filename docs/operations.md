@@ -52,6 +52,15 @@ kubectl --context "${LAB_CONTEXT:?}" -n inspection get endpointslices \
 
 The chart uses readiness probes only. A process exit triggers restart, while a hung process can remain unready indefinitely. Alert on sustained withdrawal, absent learning updates, certificate expiry and loss of event delivery. NGINX access logging is off. Arrange separate traffic measurements and review retention before collecting logs. Never send raw events to a public issue.
 
+## Upgrade from 0.1.0-alpha.1
+
+Version 0.1.0 defaults to offline inspection. A saved `offline.enabled=false` can survive an upgrade with `--reuse-values`. Review the effective values and choose the mode explicitly.
+
+1. Save the working chart, private values, image digests, TLS references and routes. Keep the existing inspected path available.
+2. For offline operation set `offline.enabled=true`, preload the images, label the destination pods and configure the [gateway IP and target port](../OFFLINE.md#prepare-a-disconnected-lab). Missing the private IP stops rendering.
+3. To retain hybrid operation instead, set `offline.enabled=false`. Verify registration, learning storage, backups and network grants.
+4. Test the replacement on a separate route. A rolling update can temporarily run both modes. Confirm all old pods have retired and remove obsolete egress grants before relying on offline isolation. [Roll back](#roll-back-safely) if any required check fails.
+
 ## Change one replica at a time
 
 Before starting, save the previous chart, values, image digests, external resource versions, route configuration and a verified learning backup. Keep credentials outside version control. Pod-local agent configuration, data and logs can survive container restarts but disappear on pod replacement.
