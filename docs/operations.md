@@ -47,10 +47,20 @@ kubectl --context "${LAB_CONTEXT:?}" -n inspection get endpointslices \
 
 - **Pending pod** — Check required anti-affinity, Linux amd64 placement and spare CPU and memory. A surge needs a third eligible node.
 - **No initial receipt** — Check the selected mode’s prerequisites, certificate name, chain, expiry, time synchronization, local policy compilation and the attachment socket. The agent must trust the serving certificate.
+- **Registered but unready offline** — Check that the pod-local `/dev/shm` has mode `1777` and the NGINX worker can create `attachment-metadata` there. A listening socket alone cannot prove inspection works. Check both containers share the same memory volume. Never mount host IPC.
 - **Intermittent 503s** — Check event delay and rotation under load. The agent searches up to 512 KiB per log for the fresh block event. Check log growth and disk pressure. Never fabricate a receipt or relax enforcement to recover.
 - **Ready but application unreachable** — Check the private listener, route, endpoints and network policies. The readiness probes never contact the backend. Hybrid mode resolves the Service at startup. Offline mode uses the configured Service IP. If its IP changed, plan a supervised proxy rollout.
 
 The chart uses readiness probes only. A process exit triggers restart, while a hung process can remain unready indefinitely. Alert on sustained withdrawal, absent learning updates, certificate expiry and loss of event delivery. NGINX access logging is off. Arrange separate traffic measurements and review retention before collecting logs. Never send raw events to a public issue.
+
+## Upgrade to 0.1.2
+
+Preload the new NGINX digest on every eligible node before upgrading
+offline. The reviewed agent digest is unchanged from 0.1.1. Update any
+NGINX mirror override and render the chart with your intended values.
+Replace one replica at a time. Verify a local block, an allowed request
+and readiness renewal before shifting traffic. Keep the previous chart
+and image pair available for [rollback](#roll-back-safely).
 
 ## Upgrade to 0.1.1
 

@@ -84,6 +84,9 @@ spec:
                 remaining=$((remaining - 1))
                 sleep 1
               done
+              # A late mount can reset an empty volume's mode. Restore the
+              # sticky shared directory before NGINX drops worker privileges.
+              chmod 1777 /dev/shm
               {{- end }}
               exec nginx -c /opt/hop/nginx.conf -g 'daemon off;'
           securityContext:

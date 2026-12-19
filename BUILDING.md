@@ -10,7 +10,7 @@ set -euo pipefail
 out=$(mktemp -d)
 ./scripts/check.sh
 ./scripts/check-package.sh "$out"
-helm template edge "$out/waf-hop-0.1.1.tgz" \
+helm template edge "$out/waf-hop-0.1.2.tgz" \
   --namespace inspection -f examples/values.yaml > "$out/example.yaml"
 printf 'Chart and example in %s\n' "$out"
 ```
@@ -29,12 +29,17 @@ network policy, gateway labels, TLS inputs and rollback procedure independently.
 ## Rebuild the runtime images
 
 Use a connected Linux amd64 build host with BuildKit, Trivy and access to
-the public base images, Alpine packages and GitHub releases. The
-[agent](images/agent.Dockerfile) and [NGINX attachment](images/nginx.Dockerfile)
-use matched open-appsec 1.1.38 inputs. The build pins Alpine packages and
-checks the replacement `yq` download. It installs the bundled basic engine
-without network access. The final agent omits the installers and requires
-the chart to start. No registration or advanced model is needed.
+the public base images, Alpine packages, nginx.org and GitHub.
+
+- The [agent](images/agent.Dockerfile) uses open-appsec 1.1.38 with its
+  basic model. The networkless installation step requires no enrollment.
+  The runtime omits installers and uses the chart's startup command.
+- The [NGINX image](images/nginx.Dockerfile) uses NGINX 1.30.9 and its
+  matching njs module. The [build script](images/build-attachment.sh)
+  generates headers from checksum-verified NGINX source with the pinned
+  server's configure options. It compiles the [attachment](https://github.com/openappsec/attachment/tree/4c88f6389e301fd1958b0448f0e0ce01888a20c5)
+  and its libraries without network access. The build loads both modules
+  with `nginx -t` in the final image before testing real traffic.
 
 ```bash
 set -euo pipefail
@@ -43,7 +48,7 @@ for name in agent nginx; do
   docker build --platform linux/amd64 --provenance=false \
     -f "images/$name.Dockerfile" -t "$image" images
   trivy image --image-src docker --scanners vuln \
-    --severity HIGH,CRITICAL --exit-code 1 "$image"
+    --severity MEDIUM,HIGH,CRITICAL --exit-code 1 "$image"
 done
 ```
 
