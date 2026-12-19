@@ -1,0 +1,68 @@
+name: Security patch
+on:
+  workflow_run:
+    workflows: [Inspection, Security]
+    types: [completed]
+    branches: ['dependabot/**']
+
+permissions: {}
+
+concurrency:
+  group: security-patch-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  decide:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      checks: read
+    outputs:
+      number: ${{ steps.policy.outputs.number }}
+    steps:
+      - name: Evaluate the policy from the default branch without checking out the PR
+        id: policy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/contents/scripts/security-patch.mjs?ref=$GITHUB_SHA" \
+            -H 'Accept: application/vnd.github.raw+json' > "$RUNNER_TEMP/policy.mjs"
+          node "$RUNNER_TEMP/policy.mjs"
+
+  merge:
+    needs: decide
+    if: needs.decide.outputs.number != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - name: Recheck eligibility and merge only the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ needs.decide.outputs.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$PR" =~ ^[0-9]+$ && "$HEAD_SHA" =~ ^[a-f0-9]{40}$ ]]
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          gh api "$repo/pulls/$PR" | jq -e '
+            .user.id == 49699333 and .user.login == "dependabot[bot]" and
+            .head.repo.full_name == env.GITHUB_REPOSITORY and .head.sha == env.HEAD_SHA and
+            .base.ref == "main" and .base.sha == env.GITHUB_SHA and .state == "open" and
+            .draft == false and .mergeable == true and .mergeable_state == "clean" and
+            (.requested_reviewers + .requested_teams | length == 0) and
+            all(.labels[]; .name == "dependencies" or .name == "go" or .name == "github_actions")'
+          gh api "$repo/pulls/$PR/reviews" | jq -e 'length == 0'
+          gh api -X PUT "$repo/pulls/$PR/merge" -f sha="$HEAD_SHA" -f merge_method=merge |
+            jq -e '.merged == true'
