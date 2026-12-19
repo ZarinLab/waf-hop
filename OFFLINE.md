@@ -1,16 +1,21 @@
-# Disconnected inspection preview
+# Offline inspection
 
-Use this opt-in path to evaluate the bundled local policy without internet
-access, enrollment, shared learning or DNS. The default chart still uses
-hybrid mode. Switching to offline changes the services that run in the pod.
-It does not change the policy source or publish a new image.
+Offline mode is the default. The pod uses the bundled policy without internet
+access, enrollment, shared learning or DNS. Set `offline.enabled=false` only
+for the optional hybrid workflow. Check [upgrade instructions](README.md#upgrading-from-010-alpha1)
+before reusing existing values.
 
-**Preview limit.** The pinned agent installer warns that cloud contact is
-needed at least every 45 days. This configuration runs only its local data
-plane and has no way to refresh remotely. Long-term operation, support and
-detection quality are unverified. Keep the existing inspected route in
-service. Review the image advisories and the [admission limits](README.md#admission-and-failure-behavior)
-before any evaluation.
+## What happens at 45 days?
+
+The pinned [installer](https://github.com/openappsec/openappsec/blob/c737e255c5f0c520cee99ab6b6df51c5f4e355a2/nodes/orchestration/package/orchestration_package.sh#L1294)
+prints a 45-day cloud warning unconditionally. We found no corresponding
+expiry in the local inspection path. The [messaging component](https://github.com/openappsec/openappsec/blob/c737e255c5f0c520cee99ab6b6df51c5f4e355a2/core/messaging/messaging_comp/messaging_comp.cc#L352)
+skips cloud connection setup in offline mode. The tests below exercise
+the transition without a cloud connection. [Upstream](https://github.com/openappsec/openappsec/issues/411#issuecomment-4280663431)
+does not guarantee fully disconnected operation. The simulations cannot
+prove indefinite uptime or detection quality. Maintain independent egress
+controls, rotate local certificates and plan offline engine and policy updates.
+Review the image advisories and [admission limits](README.md#admission-and-failure-behavior).
 
 ## Prepare a disconnected lab
 
@@ -19,7 +24,7 @@ before any evaluation.
    Use an approved offline transfer and verify the digests in the container
    runtime. The chart sets both pull policies to `Never`. Mirror names may
    change only if the digests match.
-2. Follow the [TLS, ingress and gateway prerequisites](README.md#prepare-the-example).
+2. Follow the [TLS, ingress and gateway prerequisites](README.md#what-you-need-for-a-lab).
    Use an existing private HTTP Service with a stable RFC 1918 IPv4 address.
    Label only its gateway pods `waf-hop-backend=edge` for release `edge`.
    Set `gateway.namespace` to their namespace. Set `gateway.port` to the
@@ -59,21 +64,22 @@ receipt. The sampled checks and existing stream limitations still apply.
 ## Run the cold-start test
 
 Stage Docker with Linux amd64 support, OpenSSL with `-addext`, Helm, Python
-with PyYAML, the two pinned images and a trusted local `python:3.12-slim`
-test image. On a disposable Docker host run the following from the repository root.
+with PyYAML and the two pinned images. Run the clock test on Linux amd64 with
+a C compiler. On a disposable Docker host run the following from the repository root.
 
 ```sh
 python3 -B tests/check.py
 python3 -B tests/cold_start.py
+python3 -B tests/cold_start.py --mode clock
 ```
 
 Each run uses fresh containers, temporary volumes and an ephemeral TLS
 certificate. Docker pulls are forbidden. The shared network namespace
 starts with `--network none`. A short-lived setup process uses `NET_ADMIN`
 only there to route IPv4 and IPv6 attempts to a dummy interface with no
-uplink. A separate test observer uses packet capture, verifies detection
+uplink. A separate Python process in the pinned agent image uses packet capture, verifies detection
 with reserved test addresses before workload startup, then resets its
-counters. Only the upstream address is replaced with a loopback HTTP fixture.
+counters. The upstream address is replaced with a loopback HTTP fixture.
 The agent and NGINX run the rendered commands and readiness probes.
 
 Expect 503 before admission, blocked controls with 403 and fresh Prevent
@@ -83,6 +89,22 @@ must see traffic and zero DNS, port 443 and non-loopback packets, with no captur
 measures emitted packets during the run. It cannot prove future behavior,
 in-process calls that emit no packets or Kubernetes policy enforcement.
 Repeat the test and validate the actual cluster network independently.
+
+### Clock regression test
+
+The second command starts fresh, with a synthetic 4,000-day certificate.
+It builds a test-only library from `tests/clock.c`, loads it in the isolated
+workloads and preserves it across the temporary agent’s environment reset.
+The host clock and packaged chart are unchanged. On other build hosts use
+`--clock-library` with a trusted Linux amd64 build of that file.
+
+At days 0, 44, 45, 46, 365 and 3,650 the test checks the wall clock in both
+containers and actual elapsed-time reads in the registrar and handler.
+Each jump invalidates the old receipt. The same services must requalify
+with fresh dated Prevent events, allow the normal request and block the
+over-limit URL. The final policy loss must close admission. Both runs reject
+non-loopback packets, DNS, port 443 and dropped captures. Time jumps skip
+intervening timer cycles. They complement real uptime monitoring.
 
 ## Reviewing policy changes
 
@@ -110,7 +132,7 @@ limits, triggers and exceptions. Save it as `offline.json` with one trailing
 newline. Update both SHA-256 constants in `offline.py` after review, run
 the chart and cold-start tests and review the resulting manifests again.
 
-For recovery, withdraw the preview and restore the last verified offline
+For recovery, withdraw traffic and restore the last verified offline
 chart, image digests, gateway configuration and TLS inputs together.
 Requalify fresh pods before routing traffic. Reverting to hybrid mode
 reintroduces external dependencies.

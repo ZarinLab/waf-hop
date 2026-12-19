@@ -1,0 +1,51 @@
+name: Inspection
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Stage verified Helm and PyYAML
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsS --proto '=https' --retry 3 https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz -o helm.tgz
+          curl -fsS --proto '=https' --retry 3 https://files.pythonhosted.org/packages/05/8e/961c0007c59b8dd7729d542c61a4d537767a59645b82a0b521206e1e25c2/pyyaml-6.0.3.tar.gz -o yaml.tgz
+          echo '6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656  helm.tgz' | sha256sum -c -
+          echo 'd76623373421df22fb4cf8817020cbb7ef15c725b9d5e45f17e189bfc384190f  yaml.tgz' | sha256sum -c -
+          tar xzf helm.tgz linux-amd64/helm
+          tar xzf yaml.tgz pyyaml-6.0.3/lib
+          echo "$RUNNER_TEMP/linux-amd64" >> "$GITHUB_PATH"
+          echo "PYTHONPATH=$RUNNER_TEMP/pyyaml-6.0.3/lib" >> "$GITHUB_ENV"
+
+      - name: Validate both modes and the packaged chart
+        run: |
+          ./scripts/check.sh
+          ./scripts/check-package.sh "$RUNNER_TEMP"
+
+      - name: Preload pinned public images
+        run: |
+          docker pull --platform linux/amd64 ghcr.io/openappsec/agent@sha256:e8f2ef2b33a6d96ad22a3289bceb44e5364d25691e82a8d881f682c3f015433a
+          docker pull --platform linux/amd64 ghcr.io/openappsec/nginx-attachment@sha256:91db83b58cc6e8bccdbb639577144a538e7a741cf559dc5faff0163a6f0fac46
+
+      - name: Check disconnected cold start, renewals and policy loss
+        run: python3 -B tests/cold_start.py
+
+      - name: Check disconnected operation across day 45 and beyond
+        run: python3 -B tests/cold_start.py --mode clock

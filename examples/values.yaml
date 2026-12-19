@@ -9,3 +9,7 @@ gateway:
   namespace: envoy-gateway-system
   service: replace-with-the-generated-service-name
   port: 80
+# Rendering example only. Replace with the real private gateway Service IP.
+offline:
+  gatewayIPv4: "10.0.0.42"
+  gatewayTargetPort: 10080

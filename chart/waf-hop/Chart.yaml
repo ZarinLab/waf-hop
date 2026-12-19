@@ -1,6 +1,6 @@
 apiVersion: v2
 name: waf-hop
 description: A private HTTPS inspection proxy in front of an existing ingress controller
-version: 0.1.0-alpha.1
+version: 0.1.0
 type: application
 kubeVersion: ">=1.27.0-0"
