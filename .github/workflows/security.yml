@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Test the security patch policy
+        run: node --test scripts/security-patch.test.mjs
       - name: Install verified Trivy
         run: scripts/install-trivy.sh
       - name: Scan for secrets without logging matches

@@ -38,3 +38,18 @@ pod-local state and form one trust boundary. Limit access to the pod and
 container runtime. Scanners can miss bundled or statically linked code.
 Review NGINX and its matching attachment together and run both
 [disconnected tests](OFFLINE.md#run-the-cold-start-test) on every image change.
+
+## Security patches
+
+Dependabot security updates are enabled. Routine version bumps are disabled.
+[Automatic merging](.github/workflows/security-patch.yml) is limited to a signed,
+single-commit Dependabot fix for a reviewed GitHub advisory. The first fixed
+version must be a stable patch in the same major and minor series. Eligible
+changes cover the pinned `actions/checkout` revision in both read-only CI workflows.
+
+The [policy](scripts/security-patch.mjs) checks the exact diff and requires all
+build and security jobs to succeed on the current commit against up-to-date
+`main`. The decision runs from `main` without executing pull request code.
+Add a `hold` label or request review to keep a patch open. Image changes,
+other upgrades and unresolved findings need maintainer review. Releases and
+image publication remain manual.

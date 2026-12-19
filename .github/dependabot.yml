@@ -1,0 +1,13 @@
+version: 2
+# Security fixes have their own PR limit. Disable routine version bumps.
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+  - package-ecosystem: "docker"
+    directory: "/images"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
