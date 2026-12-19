@@ -2,7 +2,7 @@
 
 Offline mode is the default. The pod uses the bundled policy without internet
 access, enrollment, shared learning or DNS. Set `offline.enabled=false` only
-for the optional hybrid workflow. Check [upgrade instructions](docs/operations.md#upgrade-from-010-alpha1)
+for the optional hybrid workflow. Check [upgrade instructions](docs/operations.md#upgrade-to-013)
 before reusing existing values.
 
 ## What happens at 45 days?
@@ -86,12 +86,13 @@ with reserved test addresses before workload startup, then resets its
 counters. The upstream address is replaced with a loopback HTTP fixture.
 The agent and NGINX run the rendered commands and readiness probes.
 
-The cold test deliberately changes the shared directory to mode `0755`
-after the registrar starts. NGINX must restore the sticky directory mode
-`1777` before dropping worker privileges. The test verifies write access
-as the worker user and requires fresh attachment metadata. The clock test
-uses normal concurrent startup. Both tests mount empty volumes without
-copying files or permissions from the images.
+The cold test waits for the registrar, checks that a read-only shared
+mount stops startup and then starts NGINX with the correct permissions. The clock test starts both
+services concurrently. Both use root-owned, group-writable shared volumes
+and require fresh attachment metadata. The harness checks the effective
+UIDs, GIDs and capability sets, key isolation and access to shared memory.
+A separate setup container prepares the disposable volumes and synthetic
+Secret. Neither workload changes permissions on the mount points.
 
 Expect 503 before admission, blocked controls with 403 and fresh Prevent
 events, allowed controls with 200, one successful backend request, a 403 for

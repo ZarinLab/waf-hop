@@ -10,7 +10,7 @@ set -euo pipefail
 out=$(mktemp -d)
 ./scripts/check.sh
 ./scripts/check-package.sh "$out"
-helm template edge "$out/waf-hop-0.1.2.tgz" \
+helm template edge "$out/waf-hop-0.1.3.tgz" \
   --namespace inspection -f examples/values.yaml > "$out/example.yaml"
 printf 'Chart and example in %s\n' "$out"
 ```
@@ -55,7 +55,7 @@ done
 A rebuild may have different timestamps and digests. If Alpine retires a
 pinned package, review the new patch versions and repeat the checks. For
 a candidate release, stage both images in a trusted registry. Update the
-two references in `values.yaml`, the offline digest checks in
-`templates/egress.yaml` and the CI pulls in `.github/workflows/inspection.yml`.
-Run `scripts/scan-runtime.sh` and the disconnected tests against those
-exact digests before release. Keep each chart and its two images together.
+two references in `values.yaml`, the reviewed pair in
+`chart/waf-hop/files/images.json` and the CI pulls in `.github/workflows/inspection.yml`.
+Run `scripts/scan-runtime.sh` with Helm, PyYAML, jq, Docker and Trivy,
+then repeat the disconnected tests against those digests before release. Keep each chart and its two images together.

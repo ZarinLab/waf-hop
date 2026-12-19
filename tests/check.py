@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import socket
 import subprocess
 import tempfile
@@ -39,7 +40,20 @@ class Chart(unittest.TestCase):
         for flags in ("offline.enabled=false", "offline.gatewayIPv4=10.0.0.42"):
             pod = render("--set", flags)["Deployment"]["spec"]["template"]["spec"]
             self.assertEqual(pod["securityContext"]["seccompProfile"], {"type": "RuntimeDefault"})
+            self.assertEqual(pod["securityContext"]["fsGroup"], 10003)
+            tls, = [v["secret"] for v in pod["volumes"] if v["name"] == "tls"]
+            self.assertEqual(tls["defaultMode"], 0o440)
             for container in pod["containers"]:
+                identity, cpu = {"nginx": (10002, "1"), "agent": (10001, "2")}[container["name"]]
+                context = container["securityContext"]
+                self.assertTrue(context["runAsNonRoot"])
+                self.assertEqual(context["runAsUser"], identity)
+                self.assertEqual(context["runAsGroup"], identity)
+                self.assertEqual(context["capabilities"], {"drop": ["ALL"]})
+                self.assertEqual(container["resources"]["limits"]["cpu"], cpu)
+                keys = [m for m in container["volumeMounts"] if m["name"] == "tls"]
+                self.assertEqual(keys, [{"name": "tls", "mountPath": "/tls", "readOnly": True}]
+                                 if container["name"] == "nginx" else [])
                 self.assertTrue(container["securityContext"]["readOnlyRootFilesystem"])
                 self.assertFalse(container["securityContext"]["allowPrivilegeEscalation"])
                 for mount in container["volumeMounts"]:
@@ -144,8 +158,8 @@ class Chart(unittest.TestCase):
             self.assertEqual(c["imagePullPolicy"], "Never")
             self.assertIn("/dev/shm", [m["mountPath"] for m in c["volumeMounts"]])
         startup = pod["containers"][0]["args"][0]
-        self.assertLess(startup.index("cp-nano-attachment-registration"), startup.index("chmod 1777 /dev/shm"))
-        self.assertLess(startup.index("chmod 1777 /dev/shm"), startup.index("exec nginx"))
+        self.assertLess(startup.index("cp-nano-attachment-registration"), startup.index("mktemp /dev/shm/"))
+        self.assertLess(startup.index("mktemp /dev/shm/"), startup.index("exec nginx"))
         agent = pod["containers"][1]
         self.assertIn("/opt/hop/offline.py", agent["args"][0])
         self.assertNotIn("hybrid", str(pod))
@@ -258,6 +272,26 @@ class Chart(unittest.TestCase):
         documented = re.findall(r"^\| \`([^\`]+)\` \|", reference, re.MULTILINE)
         self.assertCountEqual(documented, list(keys(defaults)))
 
+    def test_registry_trust(self):
+        verify = runpy.run_path(str(ROOT / "scripts/check-images.py"))["verify"]
+        pins = json.loads((CHART / "files/images.json").read_text())
+        for mode in ("offline.enabled=false", "offline.gatewayIPv4=10.0.0.42"):
+            docs = render("--set", mode)
+            verify(docs.values(), pins)
+            pod = docs["Deployment"]["spec"]["template"]["spec"]
+            agent = pod["containers"][1]
+            for bad in ("lookalike" + pins["agent"], pins["agent"].replace("zarinlab", "unknown"),
+                        pins["nginx"], pins["agent"].split("@")[0] + "@sha256:" + "0" * 64):
+                agent["image"] = bad
+                with self.assertRaises(ValueError):
+                    verify(docs.values(), pins)
+                render("--set", mode + ",images.agent=" + bad,
+                       valid=mode.startswith("offline.gateway") and bad.endswith(pins["agent"].split("@")[1]))
+            agent["image"] = pins["agent"]
+            pod["initContainers"] = [agent]
+            with self.assertRaises(ValueError):
+                verify(docs.values(), pins)
+
     def test_ci_images_match_chart(self):
         defaults = yaml.safe_load((CHART / "values.yaml").read_text())
         workflow = yaml.safe_load((ROOT / ".github/workflows/inspection.yml").read_text())
@@ -345,8 +379,6 @@ class Chart(unittest.TestCase):
         for container in (proxy, agent):
             self.assertFalse(container["securityContext"]["allowPrivilegeEscalation"])
             self.assertEqual(container["readinessProbe"]["failureThreshold"], 1)
-        self.assertEqual(proxy["securityContext"]["capabilities"]["drop"], ["ALL"])
-        self.assertIn("NET_RAW", agent["securityContext"]["capabilities"]["drop"])
         self.assertEqual(agent["readinessProbe"]["periodSeconds"], 30)
 
     def test_renewal_and_revocation(self):

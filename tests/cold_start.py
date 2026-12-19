@@ -31,24 +31,56 @@ def wait_for(test, timeout, message):
     raise TimeoutError(message)
 
 
-def check_restart(agent):
+def restrictions(container, group):
+    context = container["securityContext"]
+    require(context["runAsNonRoot"] and context["runAsUser"] > 10000, "invalid runtime user")
+    require(context["capabilities"] == {"drop": ["ALL"]}, "unexpected capabilities")
+    require(context["readOnlyRootFilesystem"] and not context["allowPrivilegeEscalation"],
+            "insecure runtime")
+    return ["--read-only", "--security-opt=no-new-privileges", "--cap-drop=ALL",
+            f"--user={context['runAsUser']}:{context['runAsGroup']}", f"--group-add={group}",
+            "--cpus=" + container["resources"]["limits"]["cpu"]]
+
+
+def check_restart(agent, group, entrypoint):
     # Run only the rendered initialization commands, twice on the same volumes.
     # A fresh pod alone cannot detect attempts to overwrite the watchdog link.
-    setup, start, rest = agent["args"][0].partition("exec python3 -I /opt/hop/offline.py")
-    require(start and not rest.strip(), "review offline restart fixture")
+    setup, start, rest = agent["args"][0].partition(entrypoint)
+    require(start and not rest.strip(), "review agent restart fixture")
     volumes = [m["mountPath"] for m in agent["volumeMounts"] if not m.get("readOnly")]
     docker("run", "--rm", "--pull=never", "--network=none", "--platform=linux/amd64",
-           "--read-only", "--security-opt=no-new-privileges", "--cap-drop=NET_RAW",
-           *("--tmpfs=" + path for path in volumes), "--entrypoint", "/bin/sh", agent["image"],
+           *restrictions(agent, group),
+           *(f"--tmpfs={path}:gid={group},mode=2770" for path in volumes),
+           "--entrypoint", "/bin/sh", agent["image"],
            "-ec", setup + setup + "test -x /etc/cp/watchdog/cp-nano-watchdog")
     print("Repeated initialization verified on reused volumes", flush=True)
+
+
+def check_readonly_ipc(nginx, prefix, group):
+    # The registrar socket exists, but a late mount denied the worker writes.
+    # Use separate scratch space so the negative test cannot change admission.
+    result = subprocess.run([
+        "docker", "run", "--rm", "--pull=never", "--network=none", "--platform=linux/amd64",
+        *restrictions(nginx, group), "--ipc=none",
+        "--mount", f"type=volume,src={prefix}-ipc,dst=/dev/shm,readonly,volume-nocopy",
+        "--tmpfs", f"/state:gid={group},mode=2770", "--tmpfs", f"/run:gid={group},mode=2770",
+        "--entrypoint", nginx["command"][0], nginx["image"], *nginx["command"][1:], *nginx["args"]
+    ], capture_output=True, text=True, timeout=15)
+    require(result.returncode == 1 and "shared memory is not writable" in result.stderr,
+            f"unexpected IPC check result {result.returncode} {result.stderr[-500:]}")
+    print("Unwritable shared memory rejected before NGINX startup", flush=True)
 
 
 def run(root, prefix, mode, library):
     docs = render("--set", "offline.gatewayIPv4=10.0.0.42,trustBundle=local-ca")
     pod = docs["Deployment"]["spec"]["template"]["spec"]
     nginx, agent = pod["containers"]
-    check_restart(agent)
+    group = pod["securityContext"]["fsGroup"]
+    check_restart(agent, group, "exec python3 -I /opt/hop/offline.py")
+    hybrid = render("--set", "offline.enabled=false")["Deployment"]["spec"]["template"]["spec"]
+    hybrid_agent = hybrid["containers"][1]
+    require(hybrid_agent["image"] == agent["image"], "unexpected hybrid image")
+    check_restart(hybrid_agent, hybrid["securityContext"]["fsGroup"], "exec /bin/sh /etc/cp/watchdog/cp-nano-watchdog")
     data = docs["ConfigMap"]["data"]
     # Substitute only the private Service address for the isolated test backend.
     require(data["nginx.conf"].count("10.0.0.42:80") == 1, "unexpected upstream")
@@ -65,22 +97,24 @@ def run(root, prefix, mode, library):
                    check=True, stderr=subprocess.DEVNULL)
     (root / "ca.crt").write_bytes((tls / "tls.crt").read_bytes())
     # Linux bind mounts preserve the host runner's UID. Reproduce the chart's
-    # root-owned, read-only Secret without giving NGINX extra capabilities.
+    # root-owned Secret and writable emptyDir group before either workload runs.
     docker("run", "--rm", "--pull=never", "--platform=linux/amd64", "--network=none",
            "--security-opt=no-new-privileges", "--cap-drop=ALL", "--cap-add=DAC_OVERRIDE",
+           "--user=0:0", "--cap-add=CHOWN", "-v", f"{prefix}-ipc:/ipc", "-v", f"{prefix}-state:/state",
            "-v", f"{tls}:/source:ro", "-v", f"{prefix}-tls:/tls", "--entrypoint", "sh",
-           agent["image"], "-ec", "umask 077; cp /source/tls.crt /source/tls.key /tls/; chmod 0400 /tls/tls.*")
+           agent["image"], "-ec", "umask 077; cp /source/tls.crt /source/tls.key /tls/; "
+           f"chgrp {group} /tls/tls.* /state /ipc; chmod 0440 /tls/tls.*; chmod 2770 /state /ipc")
     net = prefix + "-net"
     docker("run", "-d", "--pull=never", "--network=none", "--name", net,
            "--sysctl", "net.ipv6.conf.default.router_solicitations=0",
            "-v", f"{Path(__file__).resolve().with_name('observe.py')}:/observe.py:ro",
-           "--platform=linux/amd64", "--cap-drop=ALL", "--cap-add=NET_RAW",
+           "--platform=linux/amd64", "--cap-drop=ALL", "--user=0:0", "--cap-add=NET_RAW",
            "--cap-add=NET_BIND_SERVICE", "--security-opt=no-new-privileges",
            "--entrypoint", "python3", agent["image"], "/observe.py")
     # Route even hard-coded public destinations back to the packet observer.
     # Only this short-lived setup process can change the isolated namespace.
     docker("run", "--rm", "--pull=never", "--platform=linux/amd64", "--network=container:" + net,
-           "--cap-drop=ALL", "--cap-add=NET_ADMIN", "--security-opt=no-new-privileges",
+           "--cap-drop=ALL", "--user=0:0", "--cap-add=NET_ADMIN", "--security-opt=no-new-privileges",
            "--entrypoint", "sh", agent["image"], "-ec",
            "ip link add sink type dummy; ip addr add 192.0.2.2/32 dev sink; "
            "ip -6 addr add 2001:db8::2/128 dev sink; ip link set sink up; "
@@ -91,26 +125,18 @@ def run(root, prefix, mode, library):
     start = time.monotonic()
     for container in (agent, nginx):
         if container is nginx and mode == "cold":
-            # Reproduce the late volume mount that used to reset mode 1777
-            # after the agent initialized IPC but before the worker started.
+            # Start NGINX late against a root-owned, group-writable emptyDir.
             owner = prefix + "-agent"
             wait_for(lambda: docker("exec", owner, "test", "-S",
                                     "/dev/shm/check-point/cp-nano-attachment-registration", ok=False) == 0,
                      90, "registrar failed to start")
-            docker("exec", owner, "chmod", "0755", "/dev/shm")
-            require(docker("exec", owner, "stat", "-c", "%a", "/dev/shm") == "755",
-                    "shared directory regression fixture failed")
+            check_readonly_ipc(nginx, prefix, group)
         args = ["run", "-d", "--pull=never", "--platform=linux/amd64", "--ipc=none",
-                "--network=container:" + net, "--security-opt=no-new-privileges",
+                "--network=container:" + net, *restrictions(container, group),
                 "--name", prefix + "-" + container["name"], "-v", f"{root}/resolv.conf:/etc/resolv.conf:ro"]
-        require(container["securityContext"]["readOnlyRootFilesystem"], "writable root filesystem")
-        args.append("--read-only")
         args.extend(fixture)
         for var in container.get("env", []):
             args += ["-e", var["name"] + "=" + var["value"]]
-        for cap, values in container["securityContext"]["capabilities"].items():
-            for value in values:
-                args += ["--cap-" + cap, value]
         for mount in container["volumeMounts"]:
             name, path = mount["name"], mount["mountPath"]
             if name == "tls":
@@ -122,7 +148,7 @@ def run(root, prefix, mode, library):
                 # Kubernetes emptyDir mounts never copy the image directory.
                 args += ["--mount", f"type=volume,src={prefix}-{name},dst={path},volume-nocopy"]
             else:
-                args += ["--tmpfs", path]
+                args += ["--tmpfs", f"{path}:gid={group},mode=2770"]
         entry, *command = container["command"]
         docker(*args, "--entrypoint", entry, container["image"], *command, *container["args"])
 
@@ -147,10 +173,18 @@ def run(root, prefix, mode, library):
     wait_for(proxy_started, 105, "proxy failed to start")
     require(not probe(nginx), "premature admission")
     proxy = prefix + "-nginx"
-    require(docker("exec", proxy, "stat", "-c", "%a", "/dev/shm") == "1777",
-            "shared directory mode was not restored")
-    docker("exec", "--user", "nginx", proxy, "test", "-w", "/dev/shm")
-    print("Worker IPC access verified with sticky permissions", flush=True)
+    for container in (agent, nginx):
+        name = prefix + "-" + container["name"]
+        fields = dict(line.split(":", 1) for line in docker("exec", name, "cat", "/proc/1/status").splitlines())
+        for field, key in (("Uid", "runAsUser"), ("Gid", "runAsGroup")):
+            require(fields[field].split() == [str(container["securityContext"][key])] * 4, field)
+        require(all(int(fields[k], 16) == 0 for k in ("CapEff", "CapPrm", "CapBnd")), "capabilities")
+        require(fields["NoNewPrivs"].strip() == "1", "privilege escalation")
+        docker("exec", name, "test", "-w", "/dev/shm")
+    docker("exec", prefix + "-agent", "test", "!", "-e", "/tls/tls.key")
+    require(docker("exec", proxy, "stat", "-c", "%u:%g:%a", "/tls/tls.key") == f"0:{group}:440",
+            "unexpected TLS key permissions")
+    print("Non-root processes, zero capabilities and group-owned volumes verified", flush=True)
     wait_for(lambda: probe(agent), 100, "local inspection failed")
     docker("exec", proxy, "test", "-s", "/dev/shm/attachment-metadata")
     require(status() == "503", "gateway accessible before proxy qualification")

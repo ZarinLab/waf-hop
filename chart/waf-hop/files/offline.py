@@ -74,7 +74,7 @@ def main():
     # Some releases still poll for tuning decisions in offline mode.
     # Keep those optional clients on an unused loopback address.
     os.environ.update(PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-                      HOME="/root", registered_server="NGINX", OPENAPPSEC_NANO_AGENT="TRUE",
+                      HOME="/tmp", registered_server="NGINX", OPENAPPSEC_NANO_AGENT="TRUE",
                       LOCAL_TUNING_ENABLED="false", TUNING_HOST="127.0.0.2",
                       SHARED_STORAGE_HOST="127.0.0.2", LEARNING_HOST="127.0.0.2")
     configure()
@@ -87,7 +87,8 @@ def main():
     # No orchestration, update, log forwarding or remote management processes.
     for name in LISTS:
         (WD / name).write_text("".join(s + "\n" for s in SERVICES))
-    Path("/dev/shm").chmod(0o1777)
+    if not os.access("/dev/shm", os.W_OK):
+        raise PermissionError("shared memory is not writable")
     (WD / "wd.services.stop").touch()
     (WD / "wd.startup").touch()
     os.execv("/bin/sh", ["sh", str(WD / "cp-nano-watchdog")])

@@ -9,7 +9,7 @@ check = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/check-
 class Findings(unittest.TestCase):
     def setUp(self):
         self.config = {"Results": [
-            {"Target": mode + ".yaml", "Type": "kubernetes", "MisconfSummary": {"Successes": 1}}
+            {"Target": mode + ".yaml", "Type": "kubernetes", "MisconfSummary": {"Successes": 1, "Failures": 0}}
             for mode in ("offline", "hybrid")
         ]}
         self.agent = {"Results": [{"Type": "alpine"}, {"Type": "gobinary", "Target": "etc/cp/bin/yq"}]}
@@ -22,9 +22,13 @@ class Findings(unittest.TestCase):
             for result in report["Results"]:
                 for severity in ("LOW", "MEDIUM", "HIGH", "CRITICAL"):
                     result[key] = [{"Severity": severity}]
-                    allowed = severity == "LOW" or (severity == "MEDIUM" and report is self.config)
+                    allowed = severity == "LOW" and report is not self.config
                     self.assertEqual(check(self.config, self.agent, self.nginx), allowed)
                 del result[key]
+
+    def test_unlisted_failure(self):
+        self.config["Results"][0]["MisconfSummary"]["Failures"] = 1
+        self.assertFalse(check(self.config, self.agent, self.nginx))
 
     def test_missing_results(self):
         for report in (self.config, self.agent, self.nginx):

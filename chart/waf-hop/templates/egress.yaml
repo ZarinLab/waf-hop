@@ -2,9 +2,6 @@
 {{- if not .Values.offline.gatewayIPv4 }}
 {{- fail "offline.gatewayIPv4 must be the private gateway Service IPv4 address" }}
 {{- end }}
-{{- if or (not (hasSuffix "@sha256:8b621a919e415cf23bb6869cf448ec33007874376a174710aab6cbbfa080ea47" .Values.images.agent)) (not (hasSuffix "@sha256:1915258bb401bd2254fd126d30575a835fa1b007388a54bc7aaefc621c3a6666" .Values.images.nginx)) }}
-{{- fail "offline mode requires the reviewed agent and attachment digests" }}
-{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
