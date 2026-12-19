@@ -46,6 +46,7 @@ spec:
         checksum/config: {{ include (print $.Template.BasePath "/config.yaml") . | sha256sum | quote }}
     spec:
       securityContext:
+        fsGroup: 10003
         seccompProfile: {type: RuntimeDefault}
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -84,15 +85,16 @@ spec:
                 remaining=$((remaining - 1))
                 sleep 1
               done
-              # A late mount can reset an empty volume's mode. Restore the
-              # sticky shared directory before NGINX drops worker privileges.
-              chmod 1777 /dev/shm
+              test -w /dev/shm
               {{- end }}
               exec nginx -c /opt/hop/nginx.conf -g 'daemon off;'
           securityContext:
             readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
-            capabilities: {drop: ["ALL"], add: ["CHOWN", "SETUID", "SETGID"]}
+            runAsNonRoot: true
+            runAsUser: 10002
+            runAsGroup: 10002
+            capabilities: {drop: ["ALL"]}
             seccompProfile: {type: RuntimeDefault}
           ports:
             - {name: https, containerPort: 8443}
@@ -124,7 +126,7 @@ spec:
                 command: [sh, -ec, "sleep 5; kill -QUIT 1; while kill -0 1 2>/dev/null; do sleep 1; done"]
           resources:
             requests: {cpu: 100m, memory: 128Mi}
-            limits: {memory: 512Mi}
+            limits: {cpu: "1", memory: 512Mi}
           volumeMounts:
             {{- range $file := list "nginx.conf" "gate.js" "__hop_allow.txt" "__hop_block.txt" }}
             - {name: runtime, mountPath: /opt/hop/{{ $file }}, subPath: {{ $file }}, readOnly: true}
@@ -146,16 +148,16 @@ spec:
               mkdir -p /var/log/nano_agent/trace_export_files /var/log/nano_agent/event_buffer
               mkdir -p /var/waf2_engine/current /var/waf2_engine/baseline/signatures /var/waf2_engine/waf2_engine
               # A container restart reuses emptyDir, including the executable link.
-              cp -a /opt/seed/watchdog/wd.* /opt/seed/watchdog/platform /etc/cp/watchdog/
+              cp -R /opt/seed/watchdog/wd.* /opt/seed/watchdog/platform /etc/cp/watchdog/
               ln -sf /opt/seed/watchdog/cp-nano-watchdog /etc/cp/watchdog/cp-nano-watchdog
               : > /etc/cp/watchdog/wd.services.restart
               touch /etc/cp/watchdog/wd.volatile_services.log_cleanup
               {{- if .Values.offline.enabled }}
-              cp -a /opt/seed/offline/. /etc/cp/conf/
+              cp -R /opt/seed/offline/* /etc/cp/conf/
               exec python3 -I /opt/hop/offline.py
               {{- else }}
               if ! test -f /etc/cp/conf/.initialized; then
-                cp -a /opt/seed/hybrid/. /etc/cp/conf/
+                cp -R /opt/seed/hybrid/* /etc/cp/conf/
                 cp /opt/seed/fog.pem /etc/cp/certs/
                 touch /etc/cp/conf/.initialized
               fi
@@ -165,7 +167,10 @@ spec:
           securityContext:
             readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
-            capabilities: {drop: ["NET_RAW"]}
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            capabilities: {drop: ["ALL"]}
           env:
             {{- if .Values.offline.enabled }}
             - {name: HOP_OFFLINE, value: "true"}
@@ -189,7 +194,7 @@ spec:
                 command: [sh, -ec, "sleep 80"]
           resources:
             requests: {cpu: 250m, memory: 2Gi}
-            limits: {memory: 4Gi}
+            limits: {cpu: "2", memory: 4Gi}
           volumeMounts:
             - {name: runtime, mountPath: /opt/hop/check.py, subPath: check.py, readOnly: true}
             {{- if .Values.offline.enabled }}
@@ -240,7 +245,7 @@ spec:
         - name: tls
           secret:
             secretName: {{ .Values.tlsSecret | quote }}
-            defaultMode: 0400
+            defaultMode: 0440
             items:
               - {key: tls.crt, path: tls.crt}
               - {key: tls.key, path: tls.key}

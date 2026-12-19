@@ -39,7 +39,20 @@ class Chart(unittest.TestCase):
         for flags in ("offline.enabled=false", "offline.gatewayIPv4=10.0.0.42"):
             pod = render("--set", flags)["Deployment"]["spec"]["template"]["spec"]
             self.assertEqual(pod["securityContext"]["seccompProfile"], {"type": "RuntimeDefault"})
+            self.assertEqual(pod["securityContext"]["fsGroup"], 10003)
+            tls, = [v["secret"] for v in pod["volumes"] if v["name"] == "tls"]
+            self.assertEqual(tls["defaultMode"], 0o440)
             for container in pod["containers"]:
+                identity, cpu = {"nginx": (10002, "1"), "agent": (10001, "2")}[container["name"]]
+                context = container["securityContext"]
+                self.assertTrue(context["runAsNonRoot"])
+                self.assertEqual(context["runAsUser"], identity)
+                self.assertEqual(context["runAsGroup"], identity)
+                self.assertEqual(context["capabilities"], {"drop": ["ALL"]})
+                self.assertEqual(container["resources"]["limits"]["cpu"], cpu)
+                keys = [m for m in container["volumeMounts"] if m["name"] == "tls"]
+                self.assertEqual(keys, [{"name": "tls", "mountPath": "/tls", "readOnly": True}]
+                                 if container["name"] == "nginx" else [])
                 self.assertTrue(container["securityContext"]["readOnlyRootFilesystem"])
                 self.assertFalse(container["securityContext"]["allowPrivilegeEscalation"])
                 for mount in container["volumeMounts"]:
@@ -144,8 +157,8 @@ class Chart(unittest.TestCase):
             self.assertEqual(c["imagePullPolicy"], "Never")
             self.assertIn("/dev/shm", [m["mountPath"] for m in c["volumeMounts"]])
         startup = pod["containers"][0]["args"][0]
-        self.assertLess(startup.index("cp-nano-attachment-registration"), startup.index("chmod 1777 /dev/shm"))
-        self.assertLess(startup.index("chmod 1777 /dev/shm"), startup.index("exec nginx"))
+        self.assertLess(startup.index("cp-nano-attachment-registration"), startup.index("test -w /dev/shm"))
+        self.assertLess(startup.index("test -w /dev/shm"), startup.index("exec nginx"))
         agent = pod["containers"][1]
         self.assertIn("/opt/hop/offline.py", agent["args"][0])
         self.assertNotIn("hybrid", str(pod))
@@ -345,8 +358,6 @@ class Chart(unittest.TestCase):
         for container in (proxy, agent):
             self.assertFalse(container["securityContext"]["allowPrivilegeEscalation"])
             self.assertEqual(container["readinessProbe"]["failureThreshold"], 1)
-        self.assertEqual(proxy["securityContext"]["capabilities"]["drop"], ["ALL"])
-        self.assertIn("NET_RAW", agent["securityContext"]["capabilities"]["drop"])
         self.assertEqual(agent["readinessProbe"]["periodSeconds"], 30)
 
     def test_renewal_and_revocation(self):
