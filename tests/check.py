@@ -240,15 +240,36 @@ class Chart(unittest.TestCase):
         documented = re.findall(r"^\| \`([^\`]+)\` \|", reference, re.MULTILINE)
         self.assertCountEqual(documented, list(keys(defaults)))
 
+    def test_ci_images_match_chart(self):
+        defaults = yaml.safe_load((CHART / "values.yaml").read_text())
+        workflow = yaml.safe_load((ROOT / ".github/workflows/inspection.yml").read_text())
+        pulls = []
+        for step in workflow["jobs"]["verify"]["steps"]:
+            pulls.extend(re.findall(r"^docker pull --platform linux/amd64 (\S+)$",
+                                    step.get("run", ""), re.MULTILINE))
+        self.assertCountEqual(pulls, defaults["images"].values())
+
     def test_relative_links(self):
-        guides = [*ROOT.glob("*.md"), CHART / "README.md"]
-        for page in [*guides, *sorted((ROOT / "docs").glob("*.md"))]:
-            for link in re.findall(r"\]\(([^)]+)\)", page.read_text()):
-                if link.startswith(("https://", "#")):
+        pages = [*ROOT.glob("*.md"), CHART / "README.md", *(ROOT / "docs").rglob("*.md")]
+        # These guides use fenced examples and plain, unique ATX headings.
+        prose = {p: re.sub(r"^```.*?^``` *$", "", p.read_text(), flags=re.M | re.S)
+                 for p in pages}
+        anchors = {}
+        for page, body in prose.items():
+            headings = re.findall(r"^#{1,6} +(.+)$", body, re.MULTILINE)
+            anchors[page] = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-")
+                             for h in headings}
+
+        for page, body in prose.items():
+            for link in re.findall(r"\]\(([^)]+)\)", body):
+                if link.startswith("https://"):
                     continue
-                with self.subTest(page=page.name, link=link):
-                    target = (page.parent / link.split("#", 1)[0]).resolve()
+                with self.subTest(page=page.relative_to(ROOT), link=link):
+                    path, _, fragment = link.partition("#")
+                    target = (page.parent / path).resolve() if path else page
                     self.assertTrue(target.is_relative_to(ROOT) and target.is_file())
+                    if fragment:
+                        self.assertIn(fragment, anchors.get(target, set()))
 
     def test_event(self):
         ev = dict(sourceIP="127.1.2.3", httpHostName=probe.HOST, httpMethod="GET",

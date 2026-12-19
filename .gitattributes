@@ -1,0 +1,4 @@
+* text=auto eol=lf
+# Policy verification uses the exact checked-in bytes.
+chart/waf-hop/files/offline.json -text
+chart/waf-hop/files/policy.yaml -text

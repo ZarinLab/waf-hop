@@ -2,7 +2,7 @@
 
 Offline mode is the default. The pod uses the bundled policy without internet
 access, enrollment, shared learning or DNS. Set `offline.enabled=false` only
-for the optional hybrid workflow. Check [upgrade instructions](README.md#upgrading-from-010-alpha1)
+for the optional hybrid workflow. Check [upgrade instructions](docs/operations.md#upgrade-from-010-alpha1)
 before reusing existing values.
 
 ## What happens at 45 days?
@@ -15,7 +15,7 @@ the transition without a cloud connection. [Upstream](https://github.com/openapp
 does not guarantee fully disconnected operation. The simulations cannot
 prove indefinite uptime or detection quality. Maintain independent egress
 controls, rotate local certificates and plan offline engine and policy updates.
-Review the image advisories and [admission limits](README.md#admission-and-failure-behavior).
+Review the image advisories and [admission limits](docs/operations.md#what-readiness-measures).
 
 ## Prepare a disconnected lab
 
@@ -24,7 +24,7 @@ Review the image advisories and [admission limits](README.md#admission-and-failu
    Use an approved offline transfer and verify the digests in the container
    runtime. The chart sets both pull policies to `Never`. Mirror names may
    change only if the digests match.
-2. Follow the [TLS, ingress and gateway prerequisites](README.md#what-you-need-for-a-lab).
+2. Follow the [TLS, ingress and gateway prerequisites](docs/getting-started.md#what-you-need-for-a-lab).
    Use an existing private HTTP Service with a stable RFC 1918 IPv4 address.
    Label only its gateway pods `waf-hop-backend=edge` for release `edge`.
    Set `gateway.namespace` to their namespace. Set `gateway.port` to the
@@ -46,6 +46,8 @@ helm template edge chart/waf-hop --namespace inspection \
   --set-string offline.gatewayIPv4="${GATEWAY_SERVICE_IP:?}" \
   --set offline.gatewayTargetPort="${GATEWAY_POD_PORT:?}"
 ```
+
+## Runtime behavior
 
 The agent installs the local attachment registrar, cache and transaction
 handler from the image. It starts a restricted watchdog without the cloud
@@ -92,7 +94,7 @@ Repeat the test and validate the actual cluster network independently.
 
 ### Clock regression test
 
-The second command starts fresh, with a synthetic 4,000-day certificate.
+The run with `--mode clock` starts fresh, with a synthetic 4,000-day certificate.
 It builds a test-only library from `tests/clock.c`, loads it in the isolated
 workloads and preserves it across the temporary agent’s environment reset.
 The host clock and packaged chart are unchanged. On other build hosts use
@@ -131,6 +133,8 @@ in the disposable environment with an empty `/etc/cp/conf`. Review
 limits, triggers and exceptions. Save it as `offline.json` with one trailing
 newline. Update both SHA-256 constants in `offline.py` after review, run
 the chart and cold-start tests and review the resulting manifests again.
+
+## Recovery
 
 For recovery, withdraw traffic and restore the last verified offline
 chart, image digests, gateway configuration and TLS inputs together.

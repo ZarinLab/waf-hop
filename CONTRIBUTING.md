@@ -29,4 +29,4 @@ The [inspection workflow](.github/workflows/inspection.yml) runs for same-reposi
 - For runtime changes, review the rendered diff, record which [lab checks](docs/operations.md) you ran and describe recovery. Separate simulated outcomes from live observations.
 - Use synthetic examples. Exclude credentials, real domains, client data, private addresses, rendered Secrets and raw events.
 
-For sensitive reports, request a private contact channel from a maintainer without including details in public. Avoid posting reproduction steps or logs until a private channel is available.
+See [security reporting](SECURITY.md) before sharing sensitive findings.

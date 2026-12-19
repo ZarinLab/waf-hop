@@ -1,6 +1,7 @@
 # Build and check WAF Hop
 
-Stage a clean checkout, Helm, Python 3 with PyYAML and Node.js 22 or newer.
+Stage a clean checkout, Helm, Python 3.10 or newer with PyYAML and Node.js 22 or newer.
+See [Contributing](CONTRIBUTING.md#run-the-checks) for setup.
 The chart has no remote dependencies. The following steps run without a
 cluster, a registry account or internet access.
 
