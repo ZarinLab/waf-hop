@@ -1,10 +1,17 @@
 # WAF Hop
 
-**Keep your Kubernetes ingress controller. Add an inspection layer in front of it.**
+**Add a web application firewall in front of your Kubernetes Ingress controller or Gateway API implementation.**
 
-WAF Hop is an independent Helm chart that runs the open-appsec NGINX attachment and agent together. The proxy terminates TLS and forwards admitted requests to a private HTTP Service. Your existing ingress controller or gateway keeps its application routes.
+WAF Hop is an independent Helm chart that runs NGINX with the open-appsec attachment and agent. NGINX terminates TLS, inspects requests and forwards allowed traffic to a private HTTP Service. Your existing controller keeps routing requests to applications.
 
-[Offline mode](OFFLINE.md) · [Build the chart](BUILDING.md) · [Review locally](#review-locally) · [Chart settings](chart/waf-hop/README.md) · [Envoy Gateway example](docs/envoy-gateway.md) · [Operations](docs/operations.md) · [Contributing](CONTRIBUTING.md)
+| Your Kubernetes setup | Where to send inspected traffic | Where routes stay |
+| --- | --- | --- |
+| [Ingress](https://kubernetes.io/docs/concepts/services-networking/ingress/) | The private HTTP Service for your Ingress controller | Existing `Ingress` resources |
+| [Gateway API](https://kubernetes.io/docs/concepts/services-networking/gateway/) | The private HTTP Service for the gateway data plane | A `Gateway` listener and its `HTTPRoute` resources |
+
+Choose one path per release. The chart’s `gateway.*` values describe the private Service for either path. You can keep an existing Ingress setup without installing Gateway API. For the newer Gateway API path, see the [Envoy Gateway walkthrough](docs/envoy-gateway.md).
+
+[Offline mode](OFFLINE.md) · [Build the chart](BUILDING.md) · [Review locally](#review-locally) · [Chart settings](chart/waf-hop/README.md) · [Operations](docs/operations.md) · [Contributing](CONTRIBUTING.md)
 
 > [!WARNING]
 > **Evaluate in isolation before routing traffic.** The reference images have outstanding package advisories. The chart creates an internal Service. Only offline mode adds an egress policy. Both modes require independent network isolation. Keep your current inspected path in service. Review the image digests and isolate the entire example before sending synthetic traffic.
@@ -21,7 +28,7 @@ Choose the mode explicitly on upgrade. Inspect saved values for an old `offline.
 
 ## Why a separate proxy?
 
-A gateway upgrade can depend on a matching version of a native WAF filter. WAF Hop moves that dependency to the inspection proxy. The gateway can keep its own release schedule, and the proxy and agent can be tested together. Each gateway upgrade still needs end-to-end checks.
+A gateway upgrade can depend on a matching version of a native WAF filter. WAF Hop moves that dependency to the inspection proxy. The Ingress controller or gateway can keep its own release schedule, and the proxy and agent can be tested together. Each gateway upgrade still needs end-to-end checks.
 
 ```mermaid
 flowchart LR
@@ -30,7 +37,7 @@ flowchart LR
         Proxy["NGINX + attachment"] <-->|"Shared memory"| Agent["open-appsec agent"]
     end
     Service -->|"TLS · 8443"| Proxy
-    Proxy -->|"HTTP"| Gateway["Private gateway"]
+    Proxy -->|"HTTP"| Gateway["Ingress controller or Gateway API data plane"]
     Gateway --> App["Application"]
     Agent <-->|"Hybrid learning"| State["SmartSync + Shared Files"]
 ```
@@ -65,13 +72,13 @@ If PyYAML is already installed for `python3`, run `./scripts/check.sh` directly.
 | Local `prevent-learn` policy and readiness checks | Compatible, reviewed images and any required hybrid registration access |
 | Private Service for the proxy | Source-preserving client path and enforced network isolation |
 | Learning service names in hybrid mode | Private SmartSync and Shared Files Services, durable storage and tested backups |
-| HTTP forwarding to one gateway Service | Private controller, application routes and backends |
+| HTTP forwarding to one private Service | Ingress controller or Gateway API data plane, application routes and backends |
 
 The chart does not create public listeners, DNS records, certificate issuers, model assets, portal credentials or application routes. The [Envoy Gateway example](examples/envoy-gateway.yaml) is a separate reference manifest. Its structure is checked locally. Live gateway compatibility and support for other controllers remain unverified.
 
 ## How to evaluate it
 
-1. **Map the boundaries.** Follow the [Envoy Gateway walkthrough](docs/envoy-gateway.md) to identify the actual gateway pods, ports, namespace and trusted addresses.
+1. **Map the boundaries.** Identify the Ingress controller or gateway pods behind the private Service. Verify the namespace, target port and trusted addresses. Only the inspection proxy should be able to reach the listener.
 2. **Review the settings.** Compare [chart defaults](chart/waf-hop/README.md) with [example overrides](examples/values.yaml). Confirm which resources must exist before startup.
 3. **Test failure and recovery.** Use the [operations guide](docs/operations.md) to verify inspection, learning, client identity, connection draining and rollback in a disposable environment.
 
