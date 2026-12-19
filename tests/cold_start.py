@@ -79,6 +79,8 @@ def run(root, prefix, mode, library):
         args = ["run", "-d", "--pull=never", "--platform=linux/amd64", "--ipc=none",
                 "--network=container:" + net, "--security-opt=no-new-privileges",
                 "--name", prefix + "-" + container["name"], "-v", f"{root}/resolv.conf:/etc/resolv.conf:ro"]
+        require(container["securityContext"]["readOnlyRootFilesystem"], "writable root filesystem")
+        args.append("--read-only")
         args.extend(fixture)
         for var in container.get("env", []):
             args += ["-e", var["name"] + "=" + var["value"]]

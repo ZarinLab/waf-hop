@@ -1,0 +1,5 @@
+WAF Hop runtime images use the community open-appsec agent, its bundled
+basic model and the NGINX attachment from Check Point Software Technologies.
+Sources: https://github.com/openappsec/openappsec and https://github.com/openappsec/attachment
+Changes: Alpine package updates and preinstallation for read-only operation.
+No advanced model is included. Upstream notices and third-party terms apply.

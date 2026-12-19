@@ -35,6 +35,21 @@ def render(*flags, release="edge", valid=True):
 
 
 class Chart(unittest.TestCase):
+    def test_filesystem_boundary(self):
+        for flags in ("offline.enabled=false", "offline.gatewayIPv4=10.0.0.42"):
+            pod = render("--set", flags)["Deployment"]["spec"]["template"]["spec"]
+            self.assertEqual(pod["securityContext"]["seccompProfile"], {"type": "RuntimeDefault"})
+            for container in pod["containers"]:
+                self.assertTrue(container["securityContext"]["readOnlyRootFilesystem"])
+                self.assertFalse(container["securityContext"]["allowPrivilegeEscalation"])
+                for mount in container["volumeMounts"]:
+                    if not mount.get("readOnly"):
+                        self.assertIn(mount["mountPath"], {
+                            "/dev/shm", "/dev/shm/check-point", "/state", "/var/log/nano_agent",
+                            "/etc/cp/conf", "/etc/cp/data", "/etc/cp/watchdog", "/etc/cp/certs",
+                            "/tmp", "/var/waf2_engine", "/run", "/var/cache/nginx",
+                        })
+
     def test_default(self):
         docs = render("--set", "offline.gatewayIPv4=10.0.0.42", release="1edge")
         self.assertEqual(set(docs), {"Deployment", "ConfigMap", "PodDisruptionBudget", "Service", "NetworkPolicy"})
@@ -108,7 +123,7 @@ class Chart(unittest.TestCase):
         pod = docs["Deployment"]["spec"]["template"]["spec"]
         agent = next(c for c in pod["containers"] if c["name"] == "agent")
         env = {item["name"]: item["value"] for item in agent["env"]}
-        self.assertIn("--hybrid-mode", agent["args"][0])
+        self.assertIn("/opt/seed/hybrid/", agent["args"][0])
         self.assertNotIn("HOP_OFFLINE", env)
         self.assertNotIn("dnsConfig", pod)
         self.assertEqual(env["LEARNING_HOST"], "merge")

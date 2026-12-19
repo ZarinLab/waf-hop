@@ -45,6 +45,8 @@ spec:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/config.yaml") . | sha256sum | quote }}
     spec:
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
       automountServiceAccountToken: false
       enableServiceLinks: false
       {{- if .Values.offline.enabled }}
@@ -85,6 +87,7 @@ spec:
               {{- end }}
               exec nginx -c /opt/hop/nginx.conf -g 'daemon off;'
           securityContext:
+            readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities: {drop: ["ALL"], add: ["CHOWN", "SETUID", "SETGID"]}
             seccompProfile: {type: RuntimeDefault}
@@ -123,6 +126,8 @@ spec:
             {{- range $file := list "nginx.conf" "gate.js" "__hop_allow.txt" "__hop_block.txt" }}
             - {name: runtime, mountPath: /opt/hop/{{ $file }}, subPath: {{ $file }}, readOnly: true}
             {{- end }}
+            - {name: nginx-run, mountPath: /run}
+            - {name: nginx-cache, mountPath: /var/cache/nginx}
             - {name: tls, mountPath: /tls, readOnly: true}
             - {name: ipc, mountPath: /dev/shm{{ if not .Values.offline.enabled }}/check-point{{ end }}}
             - {name: state, mountPath: /state}
@@ -135,12 +140,25 @@ spec:
           args:
             - |
               rm -f /state/verified
+              mkdir -p /var/log/nano_agent/trace_export_files /var/log/nano_agent/event_buffer
+              mkdir -p /var/waf2_engine/current /var/waf2_engine/baseline/signatures /var/waf2_engine/waf2_engine
+              cp -a /opt/seed/watchdog/. /etc/cp/watchdog/
+              ln -sf /opt/seed/watchdog/cp-nano-watchdog /etc/cp/watchdog/cp-nano-watchdog
+              touch /etc/cp/watchdog/wd.services.restart /etc/cp/watchdog/wd.volatile_services.log_cleanup
               {{- if .Values.offline.enabled }}
+              cp -a /opt/seed/offline/. /etc/cp/conf/
               exec python3 -I /opt/hop/offline.py
               {{- else }}
-              exec /cp-nano-agent --hybrid-mode --no-upgrade
+              if ! test -f /etc/cp/conf/.initialized; then
+                cp -a /opt/seed/hybrid/. /etc/cp/conf/
+                cp /opt/seed/fog.pem /etc/cp/certs/
+                touch /etc/cp/conf/.initialized
+              fi
+              touch /etc/cp/watchdog/wd.startup
+              exec /bin/sh /etc/cp/watchdog/cp-nano-watchdog
               {{- end }}
           securityContext:
+            readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities: {drop: ["NET_RAW"]}
           env:
@@ -180,6 +198,12 @@ spec:
             - {name: policy, mountPath: /ext/appsec/local_policy.yaml, subPath: local_policy.yaml, readOnly: true}
             - {name: ipc, mountPath: /dev/shm{{ if not .Values.offline.enabled }}/check-point{{ end }}}
             - {name: state, mountPath: /state}
+            - {name: watchdog, mountPath: /etc/cp/watchdog}
+            - {name: scratch, mountPath: /tmp}
+            - {name: engine, mountPath: /var/waf2_engine}
+            {{- if not .Values.offline.enabled }}
+            - {name: certs, mountPath: /etc/cp/certs}
+            {{- end }}
             - {name: conf, mountPath: /etc/cp/conf}
             - {name: data, mountPath: /etc/cp/data}
             - {name: logs, mountPath: /var/log/nano_agent}
@@ -219,6 +243,20 @@ spec:
           emptyDir: {medium: Memory, sizeLimit: 128Mi}
         - name: state
           emptyDir: {medium: Memory, sizeLimit: 1Mi}
+        - name: nginx-run
+          emptyDir: {sizeLimit: 1Mi}
+        - name: nginx-cache
+          emptyDir: {sizeLimit: 512Mi}
+        - name: watchdog
+          emptyDir: {sizeLimit: 8Mi}
+        - name: scratch
+          emptyDir: {sizeLimit: 128Mi}
+        - name: engine
+          emptyDir: {sizeLimit: 512Mi}
+        {{- if not .Values.offline.enabled }}
+        - name: certs
+          emptyDir: {sizeLimit: 8Mi}
+        {{- end }}
         - name: conf
           emptyDir: {}
         - name: data
