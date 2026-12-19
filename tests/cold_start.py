@@ -61,12 +61,13 @@ def check_readonly_ipc(nginx, prefix, group):
     # Use separate scratch space so the negative test cannot change admission.
     result = subprocess.run([
         "docker", "run", "--rm", "--pull=never", "--network=none", "--platform=linux/amd64",
-        *restrictions(nginx, group), "--ipc=none", "-v", f"{prefix}-ipc:/dev/shm:ro",
+        *restrictions(nginx, group), "--ipc=none",
+        "--mount", f"type=volume,src={prefix}-ipc,dst=/dev/shm,readonly,volume-nocopy",
         "--tmpfs", f"/state:gid={group},mode=2770", "--tmpfs", f"/run:gid={group},mode=2770",
         "--entrypoint", nginx["command"][0], nginx["image"], *nginx["command"][1:], *nginx["args"]
     ], capture_output=True, text=True, timeout=15)
     require(result.returncode == 1 and "shared memory is not writable" in result.stderr,
-            "NGINX must refuse unwritable shared memory")
+            f"unexpected IPC check result {result.returncode} {result.stderr[-500:]}")
     print("Unwritable shared memory rejected before NGINX startup", flush=True)
 
 

@@ -98,10 +98,12 @@ spec:
                 remaining=$((remaining - 1))
                 sleep 1
               done
-              if ! test -w /dev/shm; then
+              # Check the mount itself, including read-only remounts.
+              if ! probe=$(mktemp /dev/shm/.hop-XXXXXX); then
                 echo "shared memory is not writable" >&2
                 exit 1
               fi
+              rm "$probe"
               {{- end }}
               exec nginx -c /opt/hop/nginx.conf -g 'daemon off;'
           securityContext:
