@@ -50,6 +50,12 @@ def run(root, prefix, mode, library):
                     "-keyout", tls / "tls.key", "-out", tls / "tls.crt", "-days", "4000" if fixture else "1"],
                    check=True, stderr=subprocess.DEVNULL)
     (root / "ca.crt").write_bytes((tls / "tls.crt").read_bytes())
+    # Linux bind mounts preserve the host runner's UID. Reproduce the chart's
+    # root-owned, read-only Secret without giving NGINX extra capabilities.
+    docker("run", "--rm", "--pull=never", "--platform=linux/amd64", "--network=none",
+           "--security-opt=no-new-privileges", "--cap-drop=ALL", "--cap-add=DAC_OVERRIDE",
+           "-v", f"{tls}:/source:ro", "-v", f"{prefix}-tls:/tls", "--entrypoint", "sh",
+           agent["image"], "-ec", "umask 077; cp /source/tls.crt /source/tls.key /tls/; chmod 0400 /tls/tls.*")
     net = prefix + "-net"
     docker("run", "-d", "--pull=never", "--network=none", "--name", net,
            "--sysctl", "net.ipv6.conf.default.router_solicitations=0",
@@ -81,7 +87,9 @@ def run(root, prefix, mode, library):
                 args += ["--cap-" + cap, value]
         for mount in container["volumeMounts"]:
             name, path = mount["name"], mount["mountPath"]
-            if mount.get("readOnly"):
+            if name == "tls":
+                args += ["-v", f"{prefix}-tls:{path}:ro"]
+            elif mount.get("readOnly"):
                 src = root / mount.get("subPath", name)
                 args += ["-v", f"{src}:{path}:ro"]
             elif name in ("ipc", "state"):
@@ -100,8 +108,16 @@ def run(root, prefix, mode, library):
                       'import sys; sys.path.insert(0,"/opt/hop"); import check; '
                       'print(check.request(sys.argv[1],"127.1.1.1")[0])', path)
 
-    wait_for(lambda: docker("exec", prefix + "-nginx", "test", "-f", "/run/nginx.pid", ok=False) == 0,
-             105, "proxy failed to start")
+    def proxy_started():
+        for role in ("nginx", "agent", "net"):
+            name = prefix + "-" + role
+            if docker("inspect", "--format", "{{.State.Running}}", name) != "true":
+                # These containers only handle synthetic test data.
+                docker("logs", "--tail", "10", name, ok=False)
+                raise RuntimeError(f"{role} exited during startup")
+        return docker("exec", prefix + "-nginx", "test", "-f", "/run/nginx.pid", ok=False) == 0
+
+    wait_for(proxy_started, 105, "proxy failed to start")
     require(not probe(nginx), "premature admission")
     wait_for(lambda: probe(agent), 100, "local inspection failed")
     require(status() == "503", "gateway accessible before proxy qualification")
@@ -146,9 +162,9 @@ if __name__ == "__main__":
     prefix = "hop-" + uuid.uuid4().hex
     with tempfile.TemporaryDirectory() as tmp:
         try:
-            for name in ("ipc", "state"):
+            for name in ("ipc", "state", "tls"):
                 docker("volume", "create", prefix + "-" + name)
             run(Path(tmp).resolve(), prefix, options.mode, options.clock_library)
         finally:
             docker("rm", "-f", *(prefix + "-" + n for n in ("nginx", "agent", "net")), ok=False)
-            docker("volume", "rm", prefix + "-ipc", prefix + "-state", ok=False)
+            docker("volume", "rm", prefix + "-ipc", prefix + "-state", prefix + "-tls", ok=False)
