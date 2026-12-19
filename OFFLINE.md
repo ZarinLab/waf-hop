@@ -86,6 +86,13 @@ with reserved test addresses before workload startup, then resets its
 counters. The upstream address is replaced with a loopback HTTP fixture.
 The agent and NGINX run the rendered commands and readiness probes.
 
+The cold test deliberately changes the shared directory to mode `0755`
+after the registrar starts. NGINX must restore the sticky directory mode
+`1777` before dropping worker privileges. The test verifies write access
+as the worker user and requires fresh attachment metadata. The clock test
+uses normal concurrent startup. Both tests mount empty volumes without
+copying files or permissions from the images.
+
 Expect 503 before admission, blocked controls with 403 and fresh Prevent
 events, allowed controls with 200, one successful backend request, a 403 for
 an over-limit application URL, three renewals and 503 after corruption of the disposable policy. The observer

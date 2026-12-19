@@ -9,10 +9,7 @@ test "$(nginx -v 2>&1)" = "nginx version: nginx/1.30.9"
 flags=$(nginx -V 2>&1 | sed -n 's/^configure arguments: //p' | sed 's/ --with-cc-opt=.*//')
 printf '%s\n' "$flags" | grep -q ' --with-compat '
 # Split the pinned server's options into individual arguments without eval.
-set -f
-# shellcheck disable=SC2086
-./configure $flags
-set +f
+printf '%s\n' "$flags" | xargs ./configure
 awk '/^ALL_INCS =/{active=1} active && !NF{exit} active{for(i=1;i<=NF;i++)if($i=="-I")print $(i+1)}' \
     objs/Makefile > include_paths.mk
 grep -qx objs include_paths.mk

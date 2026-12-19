@@ -19,7 +19,9 @@ Review the pinned images and current advisories. Check [network isolation](OFFLI
 
 ## Runtime checks
 
-Every High or Critical finding fails CI. There is no exception list.
+Every High or Critical finding fails CI. Medium vulnerabilities in either
+runtime image also fail CI. Review Medium and Low Kubernetes findings in
+the logs. There is no exception list.
 The gate also requires Kubernetes checks for both modes, Alpine coverage
 for both images and a Go scan of the agent's bundled `yq` executable.
 Review the complete scan logs for lower severities and check all new

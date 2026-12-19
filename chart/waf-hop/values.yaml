@@ -13,7 +13,7 @@ learning:
 # Review current package findings before selecting images.
 images:
   agent: ghcr.io/zarinlab/waf-hop-agent@sha256:8b621a919e415cf23bb6869cf448ec33007874376a174710aab6cbbfa080ea47
-  nginx: ghcr.io/zarinlab/waf-hop-nginx@sha256:42d03c094a156f4c99ec784ef6ff09f2b3288b64c52e9509cfadea7bc1a2c2d2
+  nginx: ghcr.io/zarinlab/waf-hop-nginx@sha256:1915258bb401bd2254fd126d30575a835fa1b007388a54bc7aaefc621c3a6666
 # Optional ConfigMap with public CA certificates in ca.crt for the local probe.
 trustBundle: ""
 # Offline by default. Supply the private Service IP and its pod port.
