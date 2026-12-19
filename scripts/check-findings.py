@@ -1,21 +1,31 @@
-"""Block new high findings and all critical findings without hiding existing risks."""
-from collections import Counter
+"""Require complete Trivy reports and reject every High or Critical match."""
+import json
 from pathlib import Path
 import sys
 
 
-def check(current, known):
-    if any(line.split("\t")[1] != "HIGH" for line in known):
-        raise ValueError("Only High findings can appear in the comparison file")
-    new = Counter(current) - Counter(known)
-    if current:
-        print(f"::warning::{len(current)} High or Critical findings in rendered workloads and dependencies")
-    for line in new.elements():
-        print(f"Blocking finding: {line!r}")
-    return not new
+def check(manifests, agent, nginx):
+    configs = manifests["Results"]
+    if sorted(r["Target"] for r in configs) != ["hybrid.yaml", "offline.yaml"]:
+        raise ValueError("expected both rendered modes")
+    for result in configs:
+        if result["Type"] != "kubernetes" or not result.get("MisconfSummary", {}).get("Successes"):
+            raise ValueError("missing Kubernetes checks")
+    for report in (agent, nginx):
+        if not any(r["Type"] == "alpine" for r in report["Results"]):
+            raise ValueError("missing Alpine scan")
+    if not any(r["Type"] == "gobinary" and r["Target"] == "etc/cp/bin/yq" for r in agent["Results"]):
+        raise ValueError("missing agent CLI scan")
+    blocked = 0
+    for report in (manifests, agent, nginx):
+        for result in report["Results"]:
+            for key in ("Misconfigurations", "Vulnerabilities"):
+                for item in result.get(key, []):
+                    if item["Severity"] in ("HIGH", "CRITICAL"):
+                        blocked += 1
+    print(f"High or Critical findings in both workloads and images: {blocked}")
+    return blocked == 0
 
 
 if __name__ == "__main__":
-    existing = Path(".github/runtime-high.tsv").read_text().splitlines()
-    observed = Path(sys.argv[1]).read_text().splitlines()
-    sys.exit(0 if check(observed, existing) else 1)
+    sys.exit(0 if check(*(json.loads(Path(arg).read_text()) for arg in sys.argv[1:])) else 1)

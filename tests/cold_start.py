@@ -31,10 +31,24 @@ def wait_for(test, timeout, message):
     raise TimeoutError(message)
 
 
+def check_restart(agent):
+    # Run only the rendered initialization commands, twice on the same volumes.
+    # A fresh pod alone cannot detect attempts to overwrite the watchdog link.
+    setup, start, rest = agent["args"][0].partition("exec python3 -I /opt/hop/offline.py")
+    require(start and not rest.strip(), "review offline restart fixture")
+    volumes = [m["mountPath"] for m in agent["volumeMounts"] if not m.get("readOnly")]
+    docker("run", "--rm", "--pull=never", "--network=none", "--platform=linux/amd64",
+           "--read-only", "--security-opt=no-new-privileges", "--cap-drop=NET_RAW",
+           *("--tmpfs=" + path for path in volumes), "--entrypoint", "/bin/sh", agent["image"],
+           "-ec", setup + setup + "test -x /etc/cp/watchdog/cp-nano-watchdog")
+    print("Repeated initialization verified on reused volumes", flush=True)
+
+
 def run(root, prefix, mode, library):
     docs = render("--set", "offline.gatewayIPv4=10.0.0.42,trustBundle=local-ca")
     pod = docs["Deployment"]["spec"]["template"]["spec"]
     nginx, agent = pod["containers"]
+    check_restart(agent)
     data = docs["ConfigMap"]["data"]
     # Substitute only the private Service address for the isolated test backend.
     require(data["nginx.conf"].count("10.0.0.42:80") == 1, "unexpected upstream")

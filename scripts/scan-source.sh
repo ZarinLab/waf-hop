@@ -11,7 +11,7 @@ fetch https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1
     lint.tgz 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
 tar xzf "$tmp/lint.tgz" -C "$tmp" actionlint
 "$tmp/actionlint" .github/workflows/*.yml
-shellcheck scripts/*.sh
+shellcheck scripts/*.sh images/*.sh
 
 fetch https://github.com/opengrep/opengrep/releases/download/v2.2.0/opengrep_linux_x86 \
     opengrep c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74

@@ -1,22 +1,40 @@
-"""Regression cases for the image and manifest comparison gate."""
+"""The runtime gate must reject partial coverage as well as findings."""
+from pathlib import Path
 import runpy
 import unittest
-from pathlib import Path
 
 check = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/check-findings.py"))["check"]
 
 
 class Findings(unittest.TestCase):
-    def test_comparison(self):
-        high = "image@digest\tHIGH\tCVE-example\tpackage\tversion"
-        critical = high.replace("HIGH", "CRITICAL")
-        self.assertTrue(check([high], [high]))
-        self.assertTrue(check([], [high]))
-        self.assertFalse(check([high, high], [high]))
-        self.assertFalse(check([high.replace("digest", "changed")], [high]))
-        self.assertFalse(check([critical], [high]))
+    def setUp(self):
+        self.config = {"Results": [
+            {"Target": mode + ".yaml", "Type": "kubernetes", "MisconfSummary": {"Successes": 1}}
+            for mode in ("offline", "hybrid")
+        ]}
+        self.agent = {"Results": [{"Type": "alpine"}, {"Type": "gobinary", "Target": "etc/cp/bin/yq"}]}
+        self.nginx = {"Results": [{"Type": "alpine"}]}
+
+    def test_severities(self):
+        self.assertTrue(check(self.config, self.agent, self.nginx))
+        for report, key in ((self.config, "Misconfigurations"), (self.agent, "Vulnerabilities"),
+                            (self.nginx, "Vulnerabilities")):
+            for result in report["Results"]:
+                for severity in ("MEDIUM", "HIGH", "CRITICAL"):
+                    result[key] = [{"Severity": severity}]
+                    self.assertEqual(check(self.config, self.agent, self.nginx), severity == "MEDIUM")
+                del result[key]
+
+    def test_missing_results(self):
+        for report in (self.config, self.agent, self.nginx):
+            for result in report["Results"][:]:
+                report["Results"].remove(result)
+                with self.assertRaises(ValueError):
+                    check(self.config, self.agent, self.nginx)
+                report["Results"].append(result)
+        self.config["Results"][0]["MisconfSummary"] = {}
         with self.assertRaises(ValueError):
-            check([critical], [critical])
+            check(self.config, self.agent, self.nginx)
 
 
 if __name__ == "__main__":

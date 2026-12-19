@@ -12,6 +12,6 @@ helm template edge chart/waf-hop --namespace inspection -f examples/values.yaml
 ```
 
 > [!IMPORTANT]
-> Review outstanding image advisories and [sampled readiness limits](docs/operations.md#what-readiness-measures). Verify isolation and policy enforcement in a disposable lab before routing traffic.
+> Review [security checks and residual risks](SECURITY.md#runtime-checks) and [sampled readiness limits](docs/operations.md#what-readiness-measures). Verify isolation and policy enforcement in a disposable lab before routing traffic.
 
 [Latest release](https://github.com/ZarinLab/waf-hop/releases/latest) · [Get started](docs/getting-started.md) · [Documentation](docs/README.md) · [Upgrade](docs/operations.md#upgrade-from-010-alpha1) · [Contribute](CONTRIBUTING.md)

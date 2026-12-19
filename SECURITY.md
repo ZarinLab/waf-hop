@@ -15,10 +15,19 @@ Review the pinned images and current advisories. Check [network isolation](OFFLI
 - **OpenGrep** checks source, tests and workflows with pinned rules. Parser errors and findings rated ERROR fail the check. Review warnings in the job log.
 - **Trivy** checks the source tree for secrets. A match fails CI without printing the matched value.
 - **actionlint and ShellCheck** validate workflow and shell syntax.
-- **Trivy runtime scans** check the rendered offline and hybrid manifests and both upstream images by digest. Raw Helm templates are excluded from OpenGrep because they contain template expressions.
+- **Trivy runtime scans** check the rendered offline and hybrid manifests and both WAF Hop images by digest. Raw Helm templates are excluded from OpenGrep because they contain template expressions.
 
-### Existing upstream and workload findings
+## Runtime checks
 
-The [comparison file](.github/runtime-high.tsv) records existing High results for the two pinned images and rendered workloads. These include Alpine package advisories, writable root filesystems and default pod security contexts. CI prints all findings and warns while these risks remain. It rejects all Critical results and any additional High result, including a changed image digest or package version. A passing comparison does not establish that the workloads are free of vulnerabilities.
+Every High or Critical finding fails CI. There is no exception list.
+The gate also requires Kubernetes checks for both modes, Alpine coverage
+for both images and a Go scan of the agent's bundled `yq` executable.
+Review the complete scan logs for lower severities and check all new
+image digests with both [disconnected tests](OFFLINE.md#run-the-cold-start-test).
 
-Review the full log before deployment. Remove resolved entries as fixes land. Never regenerate the comparison file just to pass CI. Verify any image change with both disconnected runtime tests and a separate isolation review.
+The containers still start as root. NGINX drops worker privileges and needs
+a version-compatible attachment. Track NGINX advisories and test the module
+and server together when upgrading. Both roots are read-only, privilege
+escalation is disabled and the pod uses the runtime default seccomp profile.
+Pod-local volumes still contain mutable state. Limit access to them and to
+the container runtime. Scanners may miss bundled or statically linked code.

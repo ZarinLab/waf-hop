@@ -10,7 +10,7 @@ set -euo pipefail
 out=$(mktemp -d)
 ./scripts/check.sh
 ./scripts/check-package.sh "$out"
-helm template edge "$out/waf-hop-0.1.0.tgz" \
+helm template edge "$out/waf-hop-0.1.1.tgz" \
   --namespace inspection -f examples/values.yaml > "$out/example.yaml"
 printf 'Chart and example in %s\n' "$out"
 ```
@@ -25,3 +25,32 @@ For the real engine checks, stage both public images by digest before
 disconnecting the test environment. Follow the [cold-start and elapsed-time
 instructions](OFFLINE.md#run-the-cold-start-test). Review the image advisories,
 network policy, gateway labels, TLS inputs and rollback procedure independently.
+
+## Rebuild the runtime images
+
+Use a connected Linux amd64 build host with BuildKit, Trivy and access to
+the public base images, Alpine packages and GitHub releases. The
+[agent](images/agent.Dockerfile) and [NGINX attachment](images/nginx.Dockerfile)
+use matched open-appsec 1.1.38 inputs. The build pins Alpine packages and
+checks the replacement `yq` download. It installs the bundled basic engine
+without network access. The final agent omits the installers and requires
+the chart to start. No registration or advanced model is needed.
+
+```bash
+set -euo pipefail
+for name in agent nginx; do
+  image="waf-hop-$name:local"
+  docker build --platform linux/amd64 --provenance=false \
+    -f "images/$name.Dockerfile" -t "$image" images
+  trivy image --image-src docker --scanners vuln \
+    --severity HIGH,CRITICAL --exit-code 1 "$image"
+done
+```
+
+A rebuild may have different timestamps and digests. If Alpine retires a
+pinned package, review the new patch versions and repeat the checks. For
+a candidate release, stage both images in a trusted registry. Update the
+two references in `values.yaml`, the offline digest checks in
+`templates/egress.yaml` and the CI pulls in `.github/workflows/inspection.yml`.
+Run `scripts/scan-runtime.sh` and the disconnected tests against those
+exact digests before release. Keep each chart and its two images together.
