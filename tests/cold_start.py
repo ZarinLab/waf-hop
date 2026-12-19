@@ -56,6 +56,20 @@ def check_restart(agent, group, entrypoint):
     print("Repeated initialization verified on reused volumes", flush=True)
 
 
+def check_readonly_ipc(nginx, prefix, group):
+    # The registrar socket exists, but a late mount denied the worker writes.
+    # Use separate scratch space so the negative test cannot change admission.
+    result = subprocess.run([
+        "docker", "run", "--rm", "--pull=never", "--network=none", "--platform=linux/amd64",
+        *restrictions(nginx, group), "--ipc=none", "-v", f"{prefix}-ipc:/dev/shm:ro",
+        "--tmpfs", f"/state:gid={group},mode=2770", "--tmpfs", f"/run:gid={group},mode=2770",
+        "--entrypoint", nginx["command"][0], nginx["image"], *nginx["command"][1:], *nginx["args"]
+    ], capture_output=True, text=True, timeout=15)
+    require(result.returncode == 1 and "shared memory is not writable" in result.stderr,
+            "NGINX must refuse unwritable shared memory")
+    print("Unwritable shared memory rejected before NGINX startup", flush=True)
+
+
 def run(root, prefix, mode, library):
     docs = render("--set", "offline.gatewayIPv4=10.0.0.42,trustBundle=local-ca")
     pod = docs["Deployment"]["spec"]["template"]["spec"]
@@ -115,6 +129,7 @@ def run(root, prefix, mode, library):
             wait_for(lambda: docker("exec", owner, "test", "-S",
                                     "/dev/shm/check-point/cp-nano-attachment-registration", ok=False) == 0,
                      90, "registrar failed to start")
+            check_readonly_ipc(nginx, prefix, group)
         args = ["run", "-d", "--pull=never", "--platform=linux/amd64", "--ipc=none",
                 "--network=container:" + net, *restrictions(container, group),
                 "--name", prefix + "-" + container["name"], "-v", f"{root}/resolv.conf:/etc/resolv.conf:ro"]

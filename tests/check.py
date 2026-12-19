@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import socket
 import subprocess
 import tempfile
@@ -270,6 +271,26 @@ class Chart(unittest.TestCase):
         reference = (CHART / "README.md").read_text()
         documented = re.findall(r"^\| \`([^\`]+)\` \|", reference, re.MULTILINE)
         self.assertCountEqual(documented, list(keys(defaults)))
+
+    def test_registry_trust(self):
+        verify = runpy.run_path(str(ROOT / "scripts/check-images.py"))["verify"]
+        pins = json.loads((CHART / "files/images.json").read_text())
+        for mode in ("offline.enabled=false", "offline.gatewayIPv4=10.0.0.42"):
+            docs = render("--set", mode)
+            verify(docs.values(), pins)
+            pod = docs["Deployment"]["spec"]["template"]["spec"]
+            agent = pod["containers"][1]
+            for bad in ("lookalike" + pins["agent"], pins["agent"].replace("zarinlab", "unknown"),
+                        pins["nginx"], pins["agent"].split("@")[0] + "@sha256:" + "0" * 64):
+                agent["image"] = bad
+                with self.assertRaises(ValueError):
+                    verify(docs.values(), pins)
+                render("--set", mode + ",images.agent=" + bad,
+                       valid=mode.startswith("offline.gateway") and bad.endswith(pins["agent"].split("@")[1]))
+            agent["image"] = pins["agent"]
+            pod["initContainers"] = [agent]
+            with self.assertRaises(ValueError):
+                verify(docs.values(), pins)
 
     def test_ci_images_match_chart(self):
         defaults = yaml.safe_load((CHART / "values.yaml").read_text())

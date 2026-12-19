@@ -1,3 +1,16 @@
+{{- $pins := .Files.Get "files/images.json" | fromJson -}}
+{{- range $role := list "nginx" "agent" -}}
+  {{- $image := index $.Values.images $role -}}
+  {{- $pin := index $pins $role -}}
+  {{- /* Disconnected nodes may preload identical bytes under a local mirror name. */ -}}
+  {{- if $.Values.offline.enabled -}}
+    {{- if ne (last (splitList "@" $image)) (last (splitList "@" $pin)) -}}
+      {{- fail (printf "offline mode requires the reviewed %s digest" $role) -}}
+    {{- end -}}
+  {{- else if ne $image $pin -}}
+    {{- fail (printf "hybrid mode requires the reviewed %s repository and digest" $role) -}}
+  {{- end -}}
+{{- end -}}
 apiVersion: v1
 kind: Service
 metadata:
@@ -85,7 +98,10 @@ spec:
                 remaining=$((remaining - 1))
                 sleep 1
               done
-              test -w /dev/shm
+              if ! test -w /dev/shm; then
+                echo "shared memory is not writable" >&2
+                exit 1
+              fi
               {{- end }}
               exec nginx -c /opt/hop/nginx.conf -g 'daemon off;'
           securityContext:

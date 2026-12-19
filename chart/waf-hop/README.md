@@ -24,7 +24,7 @@ Helm merges overrides with the defaults in `values.yaml`. The chart rejects unkn
 | `images.agent` | Digest in `values.yaml` | Agent image with the expected entry point, control utility, Python runtime and event format. |
 | `images.nginx` | Digest in `values.yaml` | NGINX image containing the matching attachment, JavaScript module, shell and curl. |
 
-Use the paired WAF Hop runtime images. The agent requires a preinstalled engine with configuration under `/opt/seed`. Both image references must include a repository and a lowercase `@sha256:` digest. A digest pins the bytes. It does not attest to their origin or security. Review provenance, advisories and interoperability before using either image.
+Use the paired WAF Hop runtime images. The agent requires a preinstalled engine with configuration under `/opt/seed`. Hybrid mode requires the exact repositories and digests in `files/images.json`. Offline mode also accepts preloaded mirrors with those same digests and never pulls images. A digest pins the bytes. It does not attest to their origin or security. Review provenance, advisories and interoperability before using either image.
 
 ## Fixed settings
 
@@ -32,10 +32,10 @@ Use the paired WAF Hop runtime images. The agent requires a preinstalled engine 
 | --- | --- |
 | Routing | ClusterIP TCP 443 to NGINX 8443. HTTP/1.1 to the gateway with WebSocket upgrade support. Other requests send `Connection: close` to the gateway. |
 | Placement | Two replicas on distinct nodes. One surge pod, zero unavailable during a normal rollout. The disruption budget requests one available replica. |
-| Resources | Per pod, NGINX requests 100m CPU and 128 MiB and has a 512 MiB memory limit. The agent requests 250m CPU and 2 GiB and has a 4 GiB memory limit. Measure real consumption. |
+| Resources | Per pod, NGINX requests 100m CPU and 128 MiB and is limited to 1 CPU and 512 MiB. The agent requests 250m CPU and 2 GiB and is limited to 2 CPUs and 4 GiB. Measure real consumption. |
 | Limits | NGINX request body up to 10 MiB. Proxy read and send timeouts are 300 seconds between operations. Active streams can last longer. |
-| Isolation | Both roots are read-only. The pod uses the runtime default seccomp profile. NGINX writes to ephemeral run and cache directories. The agent uses pod-local scratch, watchdog and engine state. |
-| Storage | Shared memory for the attachment and readiness files. Kubernetes service account token automounting is disabled. Agent configuration, data and logs are pod-local. Hybrid learning storage must outlive pods. |
+| Isolation | NGINX runs as UID/GID 10002 and the agent as 10001. Both drop all capabilities and use read-only roots. The pod uses the runtime default seccomp profile. NGINX writes to ephemeral run and cache directories. The agent uses pod-local scratch, watchdog and engine state. |
+| Storage | Pod group 10003 grants access to shared memory and readiness files. Only NGINX mounts the read-only TLS Secret (0440). Kubernetes service account token automounting is disabled. Agent configuration, data and logs are pod-local. Hybrid learning storage must outlive pods. |
 | Rollout | The template hashes the generated ConfigMap. Use new names when rotating an external certificate or CA bundle. Their contents are outside that hash. |
 
 The proxy reserves `/__hop_block.txt` and `/__hop_allow.txt` for loopback checks. Do not reuse these paths in application routes. Hybrid mode creates no network policies. See the [offline guide](https://github.com/ZarinLab/waf-hop/blob/main/OFFLINE.md) for the egress policy, cold-start procedure and limitations. Review the [example](https://github.com/ZarinLab/waf-hop/tree/main/examples) before connecting a gateway.

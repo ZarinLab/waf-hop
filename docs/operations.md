@@ -47,11 +47,25 @@ kubectl --context "${LAB_CONTEXT:?}" -n inspection get endpointslices \
 
 - **Pending pod** — Check required anti-affinity, Linux amd64 placement and spare CPU and memory. A surge needs a third eligible node.
 - **No initial receipt** — Check the selected mode’s prerequisites, certificate name, chain, expiry, time synchronization, local policy compilation and the attachment socket. The agent must trust the serving certificate.
-- **Registered but unready offline** — Check that the pod-local `/dev/shm` has mode `1777` and the NGINX worker can create `attachment-metadata` there. A listening socket alone cannot prove inspection works. Check both containers share the same memory volume. Never mount host IPC.
+- **Registered but unready offline** — Check that the pod-local `/dev/shm` is writable by group 10003 and the NGINX worker can create `attachment-metadata` there. A listening socket alone cannot prove inspection works. Check both containers share the same memory volume. Never mount host IPC.
 - **Intermittent 503s** — Check event delay and rotation under load. The agent searches up to 512 KiB per log for the fresh block event. Check log growth and disk pressure. Never fabricate a receipt or relax enforcement to recover.
 - **Ready but application unreachable** — Check the private listener, route, endpoints and network policies. The readiness probes never contact the backend. Hybrid mode resolves the Service at startup. Offline mode uses the configured Service IP. If its IP changed, plan a supervised proxy rollout.
 
 The chart uses readiness probes only. A process exit triggers restart, while a hung process can remain unready indefinitely. Alert on sustained withdrawal, absent learning updates, certificate expiry and loss of event delivery. NGINX access logging is off. Arrange separate traffic measurements and review retention before collecting logs. Never send raw events to a public issue.
+
+## Upgrade to 0.1.3
+
+Preload the new agent digest on each offline node. NGINX is unchanged
+from 0.1.2. Remove stale image overrides. Offline mirrors must preserve
+the digests. Hybrid pulls require the exact reviewed GHCR references.
+Keep the previous chart and both images available for [rollback](#roll-back-safely).
+
+Check that admission permits UIDs and GIDs 10001 and 10002 and pod group
+10003. Confirm both containers can write their volumes and only NGINX can
+read the mounted TLS key. Keep all capabilities dropped. Test a local block,
+an allowed request and readiness renewals under expected load. Monitor CPU
+throttling against the new limits of one core for NGINX and two for the agent.
+Check hybrid registration separately before routing traffic in that mode.
 
 ## Upgrade to 0.1.2
 

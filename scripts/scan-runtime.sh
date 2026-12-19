@@ -5,10 +5,11 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/rendered"
 helm template edge chart/waf-hop --namespace inspection -f examples/values.yaml > "$work/rendered/offline.yaml"
 helm template edge chart/waf-hop --namespace inspection --set offline.enabled=false > "$work/rendered/hybrid.yaml"
-trivy config --skip-check-update --format json -o "$work/manifests.json" "$work/rendered"
+python3 scripts/check-images.py "$work/rendered" "$work/trust" > "$work/images"
+trivy config --skip-check-update --config-data "$work/trust" --format json -o "$work/manifests.json" "$work/rendered"
 jq -e '([.Results[].Target] | sort) == ["hybrid.yaml","offline.yaml"]' "$work/manifests.json"
 jq -c '.Results[] | .Target as $file | .Misconfigurations[]? | {file:$file,ID,Severity,Message}' "$work/manifests.json"
-awk '$1 == "image:" {gsub(/"/,"",$2);print $2}' "$work"/rendered/*.yaml | LC_ALL=C sort -u > "$work/images"
+jq -c '.Results[] | {Target,MisconfSummary}' "$work/manifests.json"
 test "$(wc -l < "$work/images")" -eq 2
 while IFS= read -r image; do
     [[ "$image" =~ ^ghcr\.io/zarinlab/waf-hop-(agent|nginx)@sha256:[a-f0-9]{64}$ ]]

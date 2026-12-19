@@ -8,9 +8,12 @@ def check(manifests, agent, nginx):
     configs = manifests["Results"]
     if sorted(r["Target"] for r in configs) != ["hybrid.yaml", "offline.yaml"]:
         raise ValueError("expected both rendered modes")
+    failures = 0
     for result in configs:
         if result["Type"] != "kubernetes" or not result.get("MisconfSummary", {}).get("Successes"):
             raise ValueError("missing Kubernetes checks")
+        failures += max(result["MisconfSummary"]["Failures"], len(result.get("Misconfigurations", [])))
+    print(f"Kubernetes findings across both modes: {failures}")
     for report in (agent, nginx):
         if not any(r["Type"] == "alpine" for r in report["Results"]):
             raise ValueError("missing Alpine scan")
@@ -28,7 +31,7 @@ def check(manifests, agent, nginx):
                         medium_images += 1
     print(f"Medium vulnerabilities in runtime images: {medium_images}")
     print(f"High or Critical findings in both workloads and images: {blocked}")
-    return blocked == 0 and medium_images == 0
+    return failures == 0 and blocked == 0 and medium_images == 0
 
 
 if __name__ == "__main__":

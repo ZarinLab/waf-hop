@@ -19,17 +19,22 @@ Review the pinned images and current advisories. Check [network isolation](OFFLI
 
 ## Runtime checks
 
-Every High or Critical finding fails CI. Medium vulnerabilities in either
-runtime image also fail CI. Review Medium and Low Kubernetes findings in
-the logs. There is no exception list.
-The gate also requires Kubernetes checks for both modes, Alpine coverage
-for both images and a Go scan of the agent's bundled `yq` executable.
-Review the complete scan logs for lower severities and check all new
-image digests with both [disconnected tests](OFFLINE.md#run-the-cold-start-test).
+CI rejects any Kubernetes finding and any Medium, High or Critical
+vulnerability in either image. It requires Kubernetes coverage for both
+modes, Alpine coverage for both images and a Go scan of the bundled
+`yq` executable. Review lower-severity image findings in the logs.
 
-The containers still start as root. NGINX drops worker privileges and needs
-a version-compatible attachment. Track NGINX advisories and test the module
-and server together when upgrading. Both roots are read-only, privilege
-escalation is disabled and the pod uses the runtime default seccomp profile.
-Pod-local volumes still contain mutable state. Limit access to them and to
-the container runtime. Scanners may miss bundled or statically linked code.
+Run `scripts/scan-runtime.sh` from the repository root. Before trusting
+`ghcr.io` for Trivy check KSV-0125, [the validator](scripts/check-images.py)
+matches both rendered deployments against the [reviewed image pair](chart/waf-hop/files/images.json).
+It rejects unknown registries, repositories, digests and additional containers.
+Trivy alone checks the registry hostname and can flag GHCR without the
+project's trust data. No finding IDs are ignored.
+
+Both containers run as separate non-root users with all Linux capabilities
+dropped, read-only roots, privilege escalation disabled and runtime default
+seccomp. Only NGINX mounts the TLS Secret. The containers share writable
+pod-local state and form one trust boundary. Limit access to the pod and
+container runtime. Scanners can miss bundled or statically linked code.
+Review NGINX and its matching attachment together and run both
+[disconnected tests](OFFLINE.md#run-the-cold-start-test) on every image change.

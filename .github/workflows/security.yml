@@ -40,13 +40,20 @@ jobs:
           persist-credentials: false
       - name: Install verified Trivy
         run: scripts/install-trivy.sh
-      - name: Stage verified Helm
+      - name: Stage verified Helm and PyYAML
+        shell: bash
         run: |
+          set -euo pipefail
           cd "$RUNNER_TEMP"
-          curl -fsSL --proto '=https' --retry 3 https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz -o helm.tgz
+          curl -fsS --proto '=https' --retry 3 https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz -o helm.tgz
+          curl -fsS --proto '=https' --retry 3 https://files.pythonhosted.org/packages/05/8e/961c0007c59b8dd7729d542c61a4d537767a59645b82a0b521206e1e25c2/pyyaml-6.0.3.tar.gz -o yaml.tgz
           echo '6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656  helm.tgz' | sha256sum -c -
+          echo 'd76623373421df22fb4cf8817020cbb7ef15c725b9d5e45f17e189bfc384190f  yaml.tgz' | sha256sum -c -
           tar xzf helm.tgz linux-amd64/helm
+          tar xzf yaml.tgz pyyaml-6.0.3/lib
           echo "$RUNNER_TEMP/linux-amd64" >> "$GITHUB_PATH"
+          echo "PYTHONPATH=$RUNNER_TEMP/pyyaml-6.0.3/lib" >> "$GITHUB_ENV"
+
       - name: Scan both rendered modes and the pinned runtime images
         shell: bash
         run: |
