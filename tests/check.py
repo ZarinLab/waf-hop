@@ -3,6 +3,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import socket
 import subprocess
 import tempfile
@@ -24,7 +25,13 @@ def render(*flags, release="edge", valid=True):
     if (r.returncode == 0) != valid:
         raise AssertionError(r.stderr or "invalid settings rendered")
     if valid:
-        return {o["kind"]: o for o in yaml.safe_load_all(r.stdout)}
+        objects = {}
+        for obj in yaml.safe_load_all(r.stdout):
+            kind = obj["kind"]
+            if kind in objects:
+                raise AssertionError(f"expected a single {kind} in this preview")
+            objects[kind] = obj
+        return objects
 
 
 class Chart(unittest.TestCase):
@@ -60,6 +67,46 @@ class Chart(unittest.TestCase):
         self.assertIn('"app.example.invalid:443" 1;', conf)
         self.assertIn('"app.example.invalid" 1;', conf)
         self.assertEqual(docs["ConfigMap"]["data"]["__hop_allow.txt"], "ok")
+
+    def test_service_and_availability(self):
+        docs = render()
+        self.assertEqual({obj["metadata"]["name"] for obj in docs.values()}, {"hop-edge"})
+        deployment = docs["Deployment"]["spec"]
+        template = deployment["template"]
+        labels = template["metadata"]["labels"]
+        service = docs["Service"]["spec"]
+        budget = docs["PodDisruptionBudget"]["spec"]
+        self.assertEqual(service["selector"], labels)
+        self.assertEqual(deployment["selector"]["matchLabels"], labels)
+        self.assertEqual(budget["selector"]["matchLabels"], labels)
+        self.assertEqual(budget["minAvailable"], 1)
+        self.assertEqual(deployment["strategy"]["rollingUpdate"]["maxSurge"], 1)
+        pod = template["spec"]
+        anti = pod["affinity"]["podAntiAffinity"]
+        rule, = anti["requiredDuringSchedulingIgnoredDuringExecution"]
+        self.assertEqual(rule["topologyKey"], "kubernetes.io/hostname")
+        self.assertEqual(rule["labelSelector"]["matchLabels"], labels)
+        port, = service["ports"]
+        self.assertEqual(port["port"], 443)
+        nginx = next(c for c in pod["containers"] if c["name"] == "nginx")
+        listener, = nginx["ports"]
+        self.assertEqual(listener["name"], port["targetPort"])
+        self.assertEqual(listener["containerPort"], 8443)
+        self.assertIn("listen 8443 ssl;", docs["ConfigMap"]["data"]["nginx.conf"])
+
+    def test_learning_and_trust(self):
+        docs = render("--set", "learning.merger=merge,learning.storage=store,trustBundle=public-roots")
+        pod = docs["Deployment"]["spec"]["template"]["spec"]
+        agent = next(c for c in pod["containers"] if c["name"] == "agent")
+        env = {item["name"]: item["value"] for item in agent["env"]}
+        self.assertEqual(env["LEARNING_HOST"], "merge")
+        self.assertEqual(env["SHARED_STORAGE_HOST"], "store")
+        trust, = [v["configMap"] for v in pod["volumes"] if v["name"] == "trust"]
+        self.assertEqual(trust["name"], "public-roots")
+        self.assertEqual(trust["items"], [{"key": "ca.crt", "path": "ca.crt"}])
+        mount, = [m for m in agent["volumeMounts"] if m["name"] == "trust"]
+        self.assertEqual(mount["mountPath"], "/opt/hop/ca.crt")
+        self.assertTrue(mount["readOnly"])
 
     def test_disconnected(self):
         docs = render("--set", "offline.enabled=true,offline.gatewayIPv4=10.0.0.42,offline.gatewayTargetPort=8080")
@@ -139,11 +186,54 @@ class Chart(unittest.TestCase):
         peer, = rule["from"]
         self.assertEqual(peer["namespaceSelector"]["matchLabels"]["kubernetes.io/metadata.name"], "inspection")
         self.assertEqual(peer["podSelector"]["matchLabels"], doc["Service"]["spec"]["selector"])
-        self.assertEqual(route["spec"]["hostnames"], [gateway["spec"]["listeners"][0]["hostname"]])
-        self.assertEqual(trust["spec"]["targetRefs"][0]["name"], gateway["metadata"]["name"])
+        self.assertEqual(rule["ports"], [{"protocol": "TCP", "port": 10080}])
+        values = yaml.safe_load((ROOT / "examples/values.yaml").read_text())
+        upstream = values["gateway"]
+        self.assertEqual(upstream["namespace"], policy["metadata"]["namespace"])
+        address = "{service}.{namespace}.svc:{port}".format(**upstream)
+        self.assertIn(f"server {address};", doc["ConfigMap"]["data"]["nginx.conf"])
+        for obj in (proxy, trust, route):
+            self.assertEqual(obj["metadata"]["namespace"], gateway["metadata"]["namespace"])
+        ref = gateway["spec"]["infrastructure"]["parametersRef"]
+        self.assertEqual((ref["kind"], ref["name"]), ("EnvoyProxy", proxy["metadata"]["name"]))
+        listener, = gateway["spec"]["listeners"]
+        self.assertEqual(listener["protocol"], "HTTP")
+        self.assertEqual(listener["port"], upstream["port"])
+        self.assertEqual(listener["hostname"], values["host"])
+        self.assertEqual(listener["allowedRoutes"]["namespaces"]["from"], "Same")
+        self.assertEqual(route["spec"]["hostnames"], [listener["hostname"]])
+        name = gateway["metadata"]["name"]
+        self.assertEqual(route["spec"]["parentRefs"], [{"name": name, "sectionName": listener["name"]}])
+        self.assertEqual(trust["spec"]["targetRefs"], [
+            {"group": "gateway.networking.k8s.io", "kind": "Gateway", "name": name}
+        ])
+
         def checksum(d):
             return d["Deployment"]["spec"]["template"]["metadata"]["annotations"]["checksum/config"]
         self.assertNotEqual(checksum(doc), checksum(render()))
+
+    def test_values_reference(self):
+        def keys(mapping, prefix=""):
+            for key, value in mapping.items():
+                if isinstance(value, dict):
+                    yield from keys(value, prefix + key + ".")
+                else:
+                    yield prefix + key
+
+        defaults = yaml.safe_load((CHART / "values.yaml").read_text())
+        reference = (CHART / "README.md").read_text()
+        documented = re.findall(r"^\| \`([^\`]+)\` \|", reference, re.MULTILINE)
+        self.assertCountEqual(documented, list(keys(defaults)))
+
+    def test_relative_links(self):
+        guides = [*ROOT.glob("*.md"), CHART / "README.md"]
+        for page in [*guides, *sorted((ROOT / "docs").glob("*.md"))]:
+            for link in re.findall(r"\]\(([^)]+)\)", page.read_text()):
+                if link.startswith(("https://", "#")):
+                    continue
+                with self.subTest(page=page.name, link=link):
+                    target = (page.parent / link.split("#", 1)[0]).resolve()
+                    self.assertTrue(target.is_relative_to(ROOT) and target.is_file())
 
     def test_event(self):
         ev = dict(sourceIP="127.1.2.3", httpHostName=probe.HOST, httpMethod="GET",
@@ -274,9 +364,10 @@ class Chart(unittest.TestCase):
             self.assertEqual(sample.call_count, 3)
             receipt = probe.STATE / "verified"
             self.assertEqual(receipt.read_text().split()[0], "one")
-            receipt.unlink()
+            sample.reset_mock()
             sample.side_effect = lambda: bool(g.write_text("two"))
-            self.assertFalse(probe.check())
+            self.assertFalse(probe.verify())
+            sample.assert_called_once_with()
             self.assertFalse(receipt.exists())
 
 

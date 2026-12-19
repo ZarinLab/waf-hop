@@ -1,0 +1,30 @@
+# Contributing to WAF Hop
+
+For a new controller integration, start with a small example that shows where TLS ends, how the gateway sees the client address and how you prevent direct access to the backend. Include the versions you evaluated and identify anything you could only check locally.
+
+## Run the checks
+
+Use Helm, Node.js 22 or newer and Python 3.10 or newer with PyYAML on Linux or macOS. From the repository root, [uv](https://docs.astral.sh/uv/) can supply the Python dependency in an isolated environment.
+
+```sh
+uv run --with PyYAML==6.0.5 ./scripts/check.sh
+```
+
+With PyYAML installed for `python3`, use `./scripts/check.sh` directly. The script exits on failure and requires no cluster credentials. The initial dependency installation may need network access.
+
+| Check | What it covers |
+| --- | --- |
+| Helm lint | Default and example settings in strict mode |
+| [Python tests](tests/check.py) | Rendered resources, invalid settings, gateway wiring, reference coverage and simulated readiness checks |
+| [JavaScript tests](tests/gate.mjs) | Request admission with fresh, stale, malformed and missing state |
+
+For changes to disconnected operation, also run the [isolated cold-start test](OFFLINE.md#run-the-cold-start-test) with preloaded images.
+
+## Prepare a pull request
+
+- Keep one change per pull request. Explain the behavior, the risks and how to reproduce the result.
+- Include a regression check for a bug fix. Update the [reference](chart/waf-hop/README.md) and examples when a value changes.
+- For runtime changes, review the rendered diff, record which [lab checks](docs/operations.md) you ran and describe recovery. Separate simulated outcomes from live observations.
+- Use synthetic examples. Exclude credentials, real domains, client data, private addresses, rendered Secrets and raw events.
+
+For sensitive reports, request a private contact channel from a maintainer without including details in public. Avoid posting reproduction steps or logs until a private channel is available.
