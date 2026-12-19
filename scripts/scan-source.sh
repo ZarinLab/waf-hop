@@ -26,6 +26,7 @@ for group in bash yaml/github-actions python/lang/security javascript/lang/secur
 done
 "$tmp/opengrep" scan --enable-interfile --disable-nosem --no-git-ignore --exclude=.git --exclude=chart/waf-hop/templates \
     --json "${rules[@]}" . > "$tmp/code.json"
+jq -c '.errors[] | {path,level,line:.spans[0].start.line}' "$tmp/code.json"
 jq -c '.results[] | {severity:.extra.severity,rule:.check_id,file:.path,line:.start.line}' "$tmp/code.json"
 jq -e '(.paths.scanned | length > 0) and (.errors | length == 0) and
     all(.results[]; .extra.severity != "ERROR")' "$tmp/code.json"

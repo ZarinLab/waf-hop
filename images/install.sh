@@ -1,7 +1,9 @@
 #!/bin/sh
 # Run only in a networkless build step. Never start the watchdog here.
 set -eu
-case "$1" in offline|hybrid) ;; *) exit 2 ;; esac
+if [ "$1" != offline ] && [ "$1" != hybrid ]; then
+    exit 2
+fi
 export registered_server=NGINX OPENAPPSEC_NANO_AGENT=TRUE
 cd /nano-service-installers
 ./install-cp-nano-agent.sh --install --container_mode --skip_registration "--${1}_mode" --ignore all
