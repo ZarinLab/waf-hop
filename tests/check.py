@@ -29,15 +29,15 @@ def render(*flags, release="edge", valid=True):
         for obj in yaml.safe_load_all(r.stdout):
             kind = obj["kind"]
             if kind in objects:
-                raise AssertionError(f"expected a single {kind} in this preview")
+                raise AssertionError(f"expected a single {kind} in this release")
             objects[kind] = obj
         return objects
 
 
 class Chart(unittest.TestCase):
     def test_default(self):
-        docs = render(release="1edge")
-        self.assertEqual(set(docs), {"Deployment", "ConfigMap", "PodDisruptionBudget", "Service"})
+        docs = render("--set", "offline.gatewayIPv4=10.0.0.42", release="1edge")
+        self.assertEqual(set(docs), {"Deployment", "ConfigMap", "PodDisruptionBudget", "Service", "NetworkPolicy"})
         self.assertEqual({doc["metadata"]["namespace"] for doc in docs.values()}, {"inspection"})
         self.assertEqual(docs["Service"]["spec"]["type"], "ClusterIP")
         self.assertTrue(docs["Service"]["metadata"]["name"].startswith("hop-"))
@@ -69,7 +69,7 @@ class Chart(unittest.TestCase):
         self.assertEqual(docs["ConfigMap"]["data"]["__hop_allow.txt"], "ok")
 
     def test_service_and_availability(self):
-        docs = render()
+        docs = render("--set", "offline.gatewayIPv4=10.0.0.42")
         self.assertEqual({obj["metadata"]["name"] for obj in docs.values()}, {"hop-edge"})
         deployment = docs["Deployment"]["spec"]
         template = deployment["template"]
@@ -94,11 +94,23 @@ class Chart(unittest.TestCase):
         self.assertEqual(listener["containerPort"], 8443)
         self.assertIn("listen 8443 ssl;", docs["ConfigMap"]["data"]["nginx.conf"])
 
-    def test_learning_and_trust(self):
-        docs = render("--set", "learning.merger=merge,learning.storage=store,trustBundle=public-roots")
+    def test_offline_requires_gateway(self):
+        render(valid=False)
+        render("--set", "learning.storage=store", valid=False)
+        render("--set", "offline.enabled=null,offline.gatewayIPv4=10.0.0.42", valid=False)
+        render("--set-string", "offline.enabled=false,offline.gatewayIPv4=10.0.0.42", valid=False)
+
+    def test_hybrid_learning_and_trust(self):
+        docs = render("--set", "offline.enabled=false,learning.merger=merge,learning.storage=store,trustBundle=public-roots")
+        self.assertNotIn("NetworkPolicy", docs)
+        self.assertNotIn("offline.json", docs["ConfigMap"]["data"])
+        self.assertIn("private-ingress.private-gateway.svc:80", docs["ConfigMap"]["data"]["nginx.conf"])
         pod = docs["Deployment"]["spec"]["template"]["spec"]
         agent = next(c for c in pod["containers"] if c["name"] == "agent")
         env = {item["name"]: item["value"] for item in agent["env"]}
+        self.assertIn("--hybrid-mode", agent["args"][0])
+        self.assertNotIn("HOP_OFFLINE", env)
+        self.assertNotIn("dnsConfig", pod)
         self.assertEqual(env["LEARNING_HOST"], "merge")
         self.assertEqual(env["SHARED_STORAGE_HOST"], "store")
         trust, = [v["configMap"] for v in pod["volumes"] if v["name"] == "trust"]
@@ -109,7 +121,7 @@ class Chart(unittest.TestCase):
         self.assertTrue(mount["readOnly"])
 
     def test_disconnected(self):
-        docs = render("--set", "offline.enabled=true,offline.gatewayIPv4=10.0.0.42,offline.gatewayTargetPort=8080")
+        docs = render("--set", "offline.gatewayIPv4=10.0.0.42,offline.gatewayTargetPort=8080")
         pod = docs["Deployment"]["spec"]["template"]["spec"]
         self.assertEqual(pod["dnsPolicy"], "None")
         self.assertEqual(pod["dnsConfig"], {"nameservers": ["127.0.0.1"]})
@@ -171,8 +183,8 @@ class Chart(unittest.TestCase):
                   "gateway.port=65536", "gateway.service=a/b", "images.agent=vendor:latest",
                   "tlsSecret=../bad", "learning.storage=bad name", "unknown=true"):
             with self.subTest(v=v):
-                render("--set", v, valid=False)
-        render(release="demo.foo", valid=False)
+                render("--set", "offline.gatewayIPv4=10.0.0.42," + v, valid=False)
+        render("--set", "offline.gatewayIPv4=10.0.0.42", release="demo.foo", valid=False)
 
     def test_example(self):
         doc = render("-f", str(ROOT/"examples/values.yaml"))
@@ -190,8 +202,11 @@ class Chart(unittest.TestCase):
         values = yaml.safe_load((ROOT / "examples/values.yaml").read_text())
         upstream = values["gateway"]
         self.assertEqual(upstream["namespace"], policy["metadata"]["namespace"])
-        address = "{service}.{namespace}.svc:{port}".format(**upstream)
-        self.assertIn(f"server {address};", doc["ConfigMap"]["data"]["nginx.conf"])
+        offline = values["offline"]
+        self.assertNotIn("enabled", offline)
+        self.assertIn(f"server {offline['gatewayIPv4']}:{upstream['port']};", doc["ConfigMap"]["data"]["nginx.conf"])
+        self.assertEqual(doc["NetworkPolicy"]["spec"]["egress"][0]["ports"], rule["ports"])
+        self.assertEqual(offline["gatewayTargetPort"], rule["ports"][0]["port"])
         for obj in (proxy, trust, route):
             self.assertEqual(obj["metadata"]["namespace"], gateway["metadata"]["namespace"])
         ref = gateway["spec"]["infrastructure"]["parametersRef"]
@@ -210,7 +225,7 @@ class Chart(unittest.TestCase):
 
         def checksum(d):
             return d["Deployment"]["spec"]["template"]["metadata"]["annotations"]["checksum/config"]
-        self.assertNotEqual(checksum(doc), checksum(render()))
+        self.assertNotEqual(checksum(doc), checksum(render("--set", "offline.gatewayIPv4=10.0.0.43")))
 
     def test_values_reference(self):
         def keys(mapping, prefix=""):
@@ -245,7 +260,7 @@ class Chart(unittest.TestCase):
         self.assertFalse(probe.accepted(b"bad", ev["sourceIP"]))
 
     def test_proxy_readiness(self):
-        pod = render()["Deployment"]["spec"]["template"]["spec"]
+        pod = render("--set", "offline.gatewayIPv4=10.0.0.42")["Deployment"]["spec"]["template"]["spec"]
         command = pod["containers"][0]["readinessProbe"]["exec"]["command"]
         self.assertEqual(command[:2], ["sh", "-ec"])
         with tempfile.TemporaryDirectory() as tmp, socket.socket(socket.AF_UNIX) as sock:
@@ -276,7 +291,7 @@ class Chart(unittest.TestCase):
             attempt(current, response="503")
 
     def test_policy_and_pod_contract(self):
-        docs = render()
+        docs = render("--set", "offline.gatewayIPv4=10.0.0.42")
         data = docs["ConfigMap"]["data"]
         policy = yaml.safe_load(data["local_policy.yaml"])
         exception, = policy["exceptions"]

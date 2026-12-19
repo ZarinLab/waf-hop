@@ -1,4 +1,5 @@
 """Exercise the rendered offline pod with only loopback and preloaded images."""
+import argparse
 import json
 from pathlib import Path
 import subprocess
@@ -6,6 +7,7 @@ import tempfile
 import time
 import uuid
 
+import clock_check
 from check import render
 
 
@@ -29,14 +31,15 @@ def wait_for(test, timeout, message):
     raise TimeoutError(message)
 
 
-def run(root, prefix):
-    docs = render("--set", "offline.enabled=true,offline.gatewayIPv4=10.0.0.42,trustBundle=local-ca")
+def run(root, prefix, mode, library):
+    docs = render("--set", "offline.gatewayIPv4=10.0.0.42,trustBundle=local-ca")
     pod = docs["Deployment"]["spec"]["template"]["spec"]
     nginx, agent = pod["containers"]
     data = docs["ConfigMap"]["data"]
     # Substitute only the private Service address for the isolated test backend.
     require(data["nginx.conf"].count("10.0.0.42:80") == 1, "unexpected upstream")
     data["nginx.conf"] = data["nginx.conf"].replace("10.0.0.42:80", "127.0.0.1:80")
+    fixture = clock_check.prepare(root, data, library) if mode == 'clock' else []
     for name, contents in data.items():
         (root / name).write_text(contents)
     (root / "resolv.conf").write_text("nameserver " + pod["dnsConfig"]["nameservers"][0] + "\n")
@@ -44,14 +47,16 @@ def run(root, prefix):
     tls.mkdir()
     subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
                     "-subj", "/CN=app.example.invalid", "-addext", "subjectAltName=DNS:app.example.invalid",
-                    "-keyout", tls / "tls.key", "-out", tls / "tls.crt", "-days", "1"],
+                    "-keyout", tls / "tls.key", "-out", tls / "tls.crt", "-days", "4000" if fixture else "1"],
                    check=True, stderr=subprocess.DEVNULL)
     (root / "ca.crt").write_bytes((tls / "tls.crt").read_bytes())
     net = prefix + "-net"
     docker("run", "-d", "--pull=never", "--network=none", "--name", net,
            "--sysctl", "net.ipv6.conf.default.router_solicitations=0",
            "-v", f"{Path(__file__).resolve().with_name('observe.py')}:/observe.py:ro",
-           "python:3.12-slim", "python", "/observe.py")
+           "--platform=linux/amd64", "--cap-drop=ALL", "--cap-add=NET_RAW",
+           "--cap-add=NET_BIND_SERVICE", "--security-opt=no-new-privileges",
+           "--entrypoint", "python3", agent["image"], "/observe.py")
     # Route even hard-coded public destinations back to the packet observer.
     # Only this short-lived setup process can change the isolated namespace.
     docker("run", "--rm", "--pull=never", "--platform=linux/amd64", "--network=container:" + net,
@@ -68,6 +73,7 @@ def run(root, prefix):
         args = ["run", "-d", "--pull=never", "--platform=linux/amd64", "--ipc=none",
                 "--network=container:" + net, "--security-opt=no-new-privileges",
                 "--name", prefix + "-" + container["name"], "-v", f"{root}/resolv.conf:/etc/resolv.conf:ro"]
+        args.extend(fixture)
         for var in container.get("env", []):
             args += ["-e", var["name"] + "=" + var["value"]]
         for cap, values in container["securityContext"]["capabilities"].items():
@@ -100,31 +106,49 @@ def run(root, prefix):
     wait_for(lambda: probe(agent), 100, "local inspection failed")
     require(status() == "503", "gateway accessible before proxy qualification")
     require(probe(nginx), "proxy failed to qualify")
-    require(status() == "200", "gateway unavailable")
-    # Exercise the policy's 4096-byte URL limit on an ordinary application route.
-    require(status("/application/" + "a" * 4200) == "403", "oversized URL reached gateway")
+    def route_checks():
+        require(status() == "200", "gateway unavailable")
+        # Exercise the policy's 4096-byte URL limit on an ordinary application route.
+        require(status("/application/" + "a" * 4200) == "403", "oversized URL reached gateway")
+
+    def requalify():
+        require(status() == "503", "stale proof survived clock advance")
+        require(probe(agent) and probe(nginx), "requalification failed")
+        route_checks()
+
+    route_checks()
     print("Cold admission verified with three fresh Prevent events and allow controls", flush=True)
-    for _ in range(3):
-        time.sleep(20)
-        require(probe(agent) and probe(nginx), "renewal failed")
+    if fixture:
+        clock_check.exercise(root, prefix, docker, requalify)
+    else:
+        for _ in range(3):
+            time.sleep(20)
+            require(probe(agent) and probe(nginx), "renewal failed")
     docker("exec", prefix + "-agent", "sh", "-ec", "echo '{}' > /etc/cp/conf/waap/waap.policy")
     require(not probe(agent) and not probe(nginx) and status() == "503", "policy loss did not close admission")
     docker("exec", net, "touch", "/tmp/finish")
     require(docker("wait", net) == "0", "network observer failed")
     stats = json.loads(docker("logs", net))
     print(f"Observed {time.monotonic() - start:.1f}s", stats)
-    require(stats["hits"] == ["/application"], "unexpected upstream requests")
+    expected = 1 + len(clock_check.DAYS) if fixture else 1
+    require(stats["hits"] == ["/application"] * expected, "unexpected upstream requests")
     require(stats["packets"] > 0 and not any(stats[k] for k in ("dns", "external", "https", "drops")),
             "unexpected traffic or missing capture")
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mode", choices=("cold", "clock"), default="cold")
+    parser.add_argument("--clock-library", type=Path, help="Cross-compiled tests/clock.c for Linux amd64")
+    options = parser.parse_args()
+    if options.clock_library and options.mode != "clock":
+        parser.error("--clock-library requires --mode clock")
     prefix = "hop-" + uuid.uuid4().hex
     with tempfile.TemporaryDirectory() as tmp:
         try:
             for name in ("ipc", "state"):
                 docker("volume", "create", prefix + "-" + name)
-            run(Path(tmp).resolve(), prefix)
+            run(Path(tmp).resolve(), prefix, options.mode, options.clock_library)
         finally:
             docker("rm", "-f", *(prefix + "-" + n for n in ("nginx", "agent", "net")), ok=False)
             docker("volume", "rm", prefix + "-ipc", prefix + "-state", ok=False)

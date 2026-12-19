@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+
+out=$(cd "${1:?provide an output directory}" && pwd)
+cd "$(dirname "$0")/.."
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+chart=chart/waf-hop
+version=$(awk '/^version:/ {print $2}' "$chart/Chart.yaml")
+helm package "$chart" -d "$out"
+archive="$out/waf-hop-$version.tgz"
+tar -tzf "$archive" > "$work/contents"
+if grep -Eq '/(tests|scripts)/|clock\.(c|so)$' "$work/contents"; then
+    echo "unexpected test files in package" >&2
+    exit 1
+fi
+
+compare_render() {
+    helm template edge "$chart" --namespace inspection "$@" > "$work/source.yaml"
+    helm template edge "$archive" --namespace inspection "$@" > "$work/packaged.yaml"
+    cmp "$work/source.yaml" "$work/packaged.yaml"
+}
+compare_render --set offline.gatewayIPv4=10.0.0.42
+compare_render -f examples/values.yaml
+compare_render --set offline.enabled=false

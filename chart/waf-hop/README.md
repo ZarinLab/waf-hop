@@ -1,6 +1,6 @@
 # WAF Hop chart reference
 
-This alpha chart exposes one hostname through a private HTTPS Service. It requires Kubernetes 1.27 or later and Linux amd64 nodes. The minimum version comes from the chart metadata. Live compatibility still needs verification.
+This chart exposes one hostname through a private HTTPS Service. It requires Kubernetes 1.27 or later and Linux amd64 nodes. The minimum version comes from the chart metadata. Live compatibility still needs verification.
 
 ## Values
 
@@ -16,7 +16,7 @@ Helm merges overrides with the defaults in `values.yaml`. The chart rejects unkn
 | `gateway.port` | `80` | HTTP Service port, 1–65535. The gateway pod’s target port can differ. |
 | `learning.merger` | `waf-learning-svc` | Hybrid only. Existing SmartSync Service in the release namespace. Run exactly one merger against a store. |
 | `learning.storage` | `waf-shared-storage-svc` | Hybrid only. Existing Shared Files Service in the release namespace, backed by durable storage. |
-| `offline.enabled` | `false` | Use the local data plane without registration, shared learning or image pulls. Preload the exact reviewed digests. |
+| `offline.enabled` | `true` | Set to `false` for hybrid mode. By default use the local data plane without registration, shared learning or image pulls. Preload the exact reviewed digests. |
 | `offline.gatewayIPv4` | `""` | Required in offline mode. Use the private RFC 1918 Service IP instead of DNS. |
 | `offline.gatewayTargetPort` | `80` | Gateway pod port allowed by the offline egress policy. Label the gateway pods with `waf-hop-backend` set to the release name. |
 | `images.agent` | Digest in `values.yaml` | Agent image with the expected entry point, control utility, Python runtime and event format. |
@@ -26,7 +26,7 @@ Both image references must include a repository and a lowercase `@sha256:` diges
 
 ## Fixed settings
 
-| Area | Preview behavior |
+| Area | Behavior |
 | --- | --- |
 | Routing | ClusterIP TCP 443 to NGINX 8443. HTTP/1.1 to the gateway with WebSocket upgrade support. Other requests send `Connection: close` to the gateway. |
 | Placement | Two replicas on distinct nodes. One surge pod, zero unavailable during a normal rollout. The disruption budget requests one available replica. |

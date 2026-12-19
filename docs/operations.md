@@ -62,7 +62,7 @@ For graceful termination NGINX waits five seconds before requesting shutdown, wi
 
 ## Roll back safely
 
-1. On unexpected blocks, bypass, learning loss or failed admission, stop the rollout. Withdraw preview traffic and keep the previous verified inspection path serving. Never route around inspection.
+1. On unexpected blocks, bypass, learning loss or failed admission, stop the rollout. Withdraw traffic from the affected route and keep the previous verified inspection path serving. Never route around inspection.
 2. Preserve healthy replicas, policies, certificates and learning volumes. A fresh rollback pod may hit the same registration or capacity failure as the failed upgrade. Resolve that dependency before replacing healthy pods.
 3. Restore the previous reviewed configuration, image digests, trust references and routes. Confirm each replacement qualifies before proceeding. Keep the learning store intact. Investigate compatibility separately on a restored copy.
 4. Repeat the acceptance checks, including learning and event delivery. Remove temporary lab resources only after confirming no traffic or storage depends on them.

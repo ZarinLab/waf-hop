@@ -7,18 +7,20 @@ For a new controller integration, start with a small example that shows where TL
 Use Helm, Node.js 22 or newer and Python 3.10 or newer with PyYAML on Linux or macOS. From the repository root, [uv](https://docs.astral.sh/uv/) can supply the Python dependency in an isolated environment.
 
 ```sh
-uv run --with PyYAML==6.0.5 ./scripts/check.sh
+uv run --with PyYAML==6.0.3 ./scripts/check.sh
 ```
 
 With PyYAML installed for `python3`, use `./scripts/check.sh` directly. The script exits on failure and requires no cluster credentials. The initial dependency installation may need network access.
 
 | Check | What it covers |
 | --- | --- |
-| Helm lint | Default and example settings in strict mode |
+| Helm lint | Default mode with a private gateway IP, example values and explicit hybrid mode in strict mode |
 | [Python tests](tests/check.py) | Rendered resources, invalid settings, gateway wiring, reference coverage and simulated readiness checks |
 | [JavaScript tests](tests/gate.mjs) | Request admission with fresh, stale, malformed and missing state |
 
 For changes to disconnected operation, also run the [isolated cold-start test](OFFLINE.md#run-the-cold-start-test) with preloaded images.
+
+The [inspection workflow](.github/workflows/inspection.yml) runs for same-repository pull requests targeting main, pushes to main and manual dispatches. Each run uses a disposable GitHub-hosted Linux machine with read-only repository access. It stages pinned inputs, checks the packaged chart, then runs both isolated tests. Fork pull requests require a maintainer to review and bring the changes onto a trusted branch before these jobs run.
 
 ## Prepare a pull request
 
