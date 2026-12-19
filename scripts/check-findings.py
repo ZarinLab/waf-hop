@@ -1,4 +1,4 @@
-"""Require complete Trivy reports and reject every High or Critical match."""
+"""Require complete Trivy reports and enforce runtime severity thresholds."""
 import json
 from pathlib import Path
 import sys
@@ -17,14 +17,18 @@ def check(manifests, agent, nginx):
     if not any(r["Type"] == "gobinary" and r["Target"] == "etc/cp/bin/yq" for r in agent["Results"]):
         raise ValueError("missing agent CLI scan")
     blocked = 0
+    medium_images = 0
     for report in (manifests, agent, nginx):
         for result in report["Results"]:
             for key in ("Misconfigurations", "Vulnerabilities"):
                 for item in result.get(key, []):
                     if item["Severity"] in ("HIGH", "CRITICAL"):
                         blocked += 1
+                    elif report is not manifests and item["Severity"] == "MEDIUM":
+                        medium_images += 1
+    print(f"Medium vulnerabilities in runtime images: {medium_images}")
     print(f"High or Critical findings in both workloads and images: {blocked}")
-    return blocked == 0
+    return blocked == 0 and medium_images == 0
 
 
 if __name__ == "__main__":

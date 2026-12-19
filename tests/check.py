@@ -143,6 +143,9 @@ class Chart(unittest.TestCase):
         for c in pod["containers"]:
             self.assertEqual(c["imagePullPolicy"], "Never")
             self.assertIn("/dev/shm", [m["mountPath"] for m in c["volumeMounts"]])
+        startup = pod["containers"][0]["args"][0]
+        self.assertLess(startup.index("cp-nano-attachment-registration"), startup.index("chmod 1777 /dev/shm"))
+        self.assertLess(startup.index("chmod 1777 /dev/shm"), startup.index("exec nginx"))
         agent = pod["containers"][1]
         self.assertIn("/opt/hop/offline.py", agent["args"][0])
         self.assertNotIn("hybrid", str(pod))

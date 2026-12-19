@@ -90,6 +90,16 @@ def run(root, prefix, mode, library):
              10, "network observer not ready")
     start = time.monotonic()
     for container in (agent, nginx):
+        if container is nginx and mode == "cold":
+            # Reproduce the late volume mount that used to reset mode 1777
+            # after the agent initialized IPC but before the worker started.
+            owner = prefix + "-agent"
+            wait_for(lambda: docker("exec", owner, "test", "-S",
+                                    "/dev/shm/check-point/cp-nano-attachment-registration", ok=False) == 0,
+                     90, "registrar failed to start")
+            docker("exec", owner, "chmod", "0755", "/dev/shm")
+            require(docker("exec", owner, "stat", "-c", "%a", "/dev/shm") == "755",
+                    "shared directory regression fixture failed")
         args = ["run", "-d", "--pull=never", "--platform=linux/amd64", "--ipc=none",
                 "--network=container:" + net, "--security-opt=no-new-privileges",
                 "--name", prefix + "-" + container["name"], "-v", f"{root}/resolv.conf:/etc/resolv.conf:ro"]
@@ -109,7 +119,8 @@ def run(root, prefix, mode, library):
                 src = root / mount.get("subPath", name)
                 args += ["-v", f"{src}:{path}:ro"]
             elif name in ("ipc", "state"):
-                args += ["-v", f"{prefix}-{name}:{path}"]
+                # Kubernetes emptyDir mounts never copy the image directory.
+                args += ["--mount", f"type=volume,src={prefix}-{name},dst={path},volume-nocopy"]
             else:
                 args += ["--tmpfs", path]
         entry, *command = container["command"]
@@ -135,7 +146,13 @@ def run(root, prefix, mode, library):
 
     wait_for(proxy_started, 105, "proxy failed to start")
     require(not probe(nginx), "premature admission")
+    proxy = prefix + "-nginx"
+    require(docker("exec", proxy, "stat", "-c", "%a", "/dev/shm") == "1777",
+            "shared directory mode was not restored")
+    docker("exec", "--user", "nginx", proxy, "test", "-w", "/dev/shm")
+    print("Worker IPC access verified with sticky permissions", flush=True)
     wait_for(lambda: probe(agent), 100, "local inspection failed")
+    docker("exec", proxy, "test", "-s", "/dev/shm/attachment-metadata")
     require(status() == "503", "gateway accessible before proxy qualification")
     require(probe(nginx), "proxy failed to qualify")
     def route_checks():

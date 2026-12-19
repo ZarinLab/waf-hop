@@ -20,9 +20,10 @@ class Findings(unittest.TestCase):
         for report, key in ((self.config, "Misconfigurations"), (self.agent, "Vulnerabilities"),
                             (self.nginx, "Vulnerabilities")):
             for result in report["Results"]:
-                for severity in ("MEDIUM", "HIGH", "CRITICAL"):
+                for severity in ("LOW", "MEDIUM", "HIGH", "CRITICAL"):
                     result[key] = [{"Severity": severity}]
-                    self.assertEqual(check(self.config, self.agent, self.nginx), severity == "MEDIUM")
+                    allowed = severity == "LOW" or (severity == "MEDIUM" and report is self.config)
+                    self.assertEqual(check(self.config, self.agent, self.nginx), allowed)
                 del result[key]
 
     def test_missing_results(self):
