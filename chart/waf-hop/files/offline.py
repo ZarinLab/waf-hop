@@ -81,8 +81,9 @@ def main():
     os.chdir("/nano-service-installers")
     subprocess.run(["./install-cp-nano-agent.sh", "--install", "--container_mode",
                     "--skip_registration", "--offline_mode", "--ignore", "all"], check=True)
-    for package in ("attachment-registration-manager", "agent-cache", "service-http-transaction-handler"):
-        subprocess.run(["./install-cp-nano-" + package + ".sh", "--install"], check=True)
+    subprocess.run(["./install-cp-nano-attachment-registration-manager.sh", "--install"], check=True)
+    subprocess.run(["./install-cp-nano-agent-cache.sh", "--install"], check=True)
+    subprocess.run(["./install-cp-nano-service-http-transaction-handler.sh", "--install"], check=True)
     configure()
     (CONF / "agent_details.json").write_text(json.dumps(DETAILS))
     for name, section in policy.items():
@@ -96,7 +97,7 @@ def main():
     Path("/dev/shm").chmod(0o1777)
     (WD / "wd.services.stop").touch()
     (WD / "wd.startup").touch()
-    os.execv(WD / "cp-nano-watchdog", ["cp-nano-watchdog"])
+    os.execv("/etc/cp/watchdog/cp-nano-watchdog", ["cp-nano-watchdog"])
 
 
 if __name__ == "__main__":
