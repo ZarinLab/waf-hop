@@ -22,6 +22,38 @@ DETAILS = {
 }
 
 
+PEERS = Path("/opt/hop/peers.json")
+
+
+def learning(start=False):
+    if not PEERS.is_file():
+        return
+    import socket
+    import subprocess
+    import sys
+    import time
+    sys.path.insert(0, "/opt/hop")
+    import relay
+    peers = relay.config()
+    # The file protocol needs local IDs. No orchestrator is started.
+    DETAILS.update({"Agent ID": peers["agent"], "Tenant ID": peers["tenant"],
+                    "Orchestration mode": "hybrid_mode", "Is Offline Mode": False})
+    if start:
+        marker = Path("/tmp/relay-ready")
+        marker.unlink(missing_ok=True)
+        proc = subprocess.Popen([sys.executable, "-I", "/opt/hop/relay.py"])
+        for _ in range(250):
+            if proc.poll() is not None:
+                raise RuntimeError("learning relay exited")
+            if marker.is_file():
+                break
+            time.sleep(0.1)
+        else:
+            raise RuntimeError("learning relay timed out")
+    with socket.create_connection(relay.LISTEN, 2):
+        pass
+
+
 def load_policy():
     native = POLICY.read_bytes()
     if (hashlib.sha256(SOURCE.read_bytes()).hexdigest() != SOURCE_SHA or
@@ -31,6 +63,7 @@ def load_policy():
 
 
 def installed():
+    learning()
     policy = load_policy()
     if json.loads((CONF / "agent_details.json").read_bytes()) != DETAILS:
         return False
@@ -77,6 +110,7 @@ def main():
                       HOME="/tmp", registered_server="NGINX", OPENAPPSEC_NANO_AGENT="TRUE",
                       LOCAL_TUNING_ENABLED="false", TUNING_HOST="127.0.0.2",
                       SHARED_STORAGE_HOST="127.0.0.2", LEARNING_HOST="127.0.0.2")
+    learning(start=True)
     configure()
     (CONF / "agent_details.json").write_text(json.dumps(DETAILS))
     for name, section in policy.items():

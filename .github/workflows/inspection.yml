@@ -3,8 +3,7 @@ name: Inspection
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -39,6 +38,12 @@ jobs:
           ./scripts/check.sh
           ./scripts/check-package.sh "$RUNNER_TEMP"
 
+      - name: Check encrypted history and cross-site restore with temporary keys
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age
+          python3 -B tests/test_learning_history.py
+
       - name: Preload pinned public images
         run: |
           docker pull --platform linux/amd64 ghcr.io/zarinlab/waf-hop-agent@sha256:d4fdbe87499227cbe8ad354016a79e35a5c0c5f6817e82928d5f28f89d713fed
@@ -46,6 +51,9 @@ jobs:
 
       - name: Check disconnected cold start, renewals and policy loss
         run: python3 -B tests/cold_start.py
+
+      - name: Exercise the local learning adapter with isolated mTLS endpoints
+        run: python3 -B tests/cold_start.py --mode local
 
       - name: Check disconnected operation across day 45 and beyond
         run: python3 -B tests/cold_start.py --mode clock

@@ -4,7 +4,7 @@ WAF Hop is a Helm chart that runs the **open-appsec** web application firewall i
 
 `Client → HTTPS → WAF Hop → HTTP → private controller or gateway → application`
 
-**Offline by default.** Inspection uses a bundled local policy. Preload both images and set `offline.gatewayIPv4` to your private Service IP. Enable hybrid mode with `offline.enabled=false`.
+**Offline by default.** Inspection uses a bundled local policy. Preload both images and set `offline.gatewayIPv4` to your private Service IP. Optionally [share and back up learning](docs/learning.md) without cloud registration. Enable hybrid mode with `offline.enabled=false`.
 
 **Preview locally.** Render the chart from the repository root without a cluster. The [example](examples/values.yaml) uses a placeholder IP and is for review only.
 ```sh

@@ -72,7 +72,12 @@ def check_readonly_ipc(nginx, prefix, group):
 
 
 def run(root, prefix, mode, library):
-    docs = render("--set", "offline.gatewayIPv4=10.0.0.42,trustBundle=local-ca")
+    flags = "offline.gatewayIPv4=10.0.0.42,trustBundle=local-ca"
+    if mode == "local":
+        flags += (",localLearning.enabled=true,localLearning.clientSecret=learning-client,"
+                  "localLearning.storageIPv4=10.0.0.43,localLearning.mergerIPv4=10.0.0.44,"
+                  "localLearning.tenant=" + str(uuid.uuid4()))
+    docs = render("--set", flags)
     pod = docs["Deployment"]["spec"]["template"]["spec"]
     nginx, agent = pod["containers"]
     group = pod["securityContext"]["fsGroup"]
@@ -119,6 +124,32 @@ def run(root, prefix, mode, library):
            "ip link add sink type dummy; ip addr add 192.0.2.2/32 dev sink; "
            "ip -6 addr add 2001:db8::2/128 dev sink; ip link set sink up; "
            "ip route add default dev sink; ip -6 route add default dev sink; sleep 3")
+    if mode == "local":
+        client = root / "learning-client"
+        client.mkdir()
+        ident = root / "pod-identity"
+        ident.mkdir()
+        (ident / "uid").write_text(str(uuid.uuid4()))
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                        "-subj", "/CN=test", "-addext",
+                        "subjectAltName=DNS:waf-learning-svc.inspection.svc,DNS:waf-shared-storage-svc.inspection.svc",
+                        "-keyout", client / "tls.key", "-out", client / "tls.crt", "-days", "1"],
+                       check=True, stderr=subprocess.DEVNULL)
+        (client / "ca.crt").write_bytes((client / "tls.crt").read_bytes())
+        # The parent is a private temporary directory. Give the disposable
+        # test identity to the non-root test process through its bind mount.
+        (client / "tls.key").chmod(0o444)
+        docker("run", "--rm", "--pull=never", "--platform=linux/amd64", "--network=container:" + net,
+               "--cap-drop=ALL", "--user=0:0", "--cap-add=NET_ADMIN", "--security-opt=no-new-privileges",
+               "--entrypoint", "sh", agent["image"], "-ec",
+               "ip addr add 10.0.0.43/32 dev lo; ip addr add 10.0.0.44/32 dev lo")
+        docker("run", "-d", "--pull=never", "--platform=linux/amd64", "--name", prefix + "-peers",
+               "--network=container:" + net, "--cap-drop=ALL", "--security-opt=no-new-privileges",
+               "-v", f"{client}:/test:ro", "-v", f"{Path(__file__).resolve().parents[1]}/tests/local_peers.py:/peers.py:ro",
+               "--entrypoint", "python3", agent["image"], "/peers.py")
+        wait_for(lambda: docker("exec", prefix + "-peers", "test", "-f", "/tmp/test-peers", ok=False) == 0,
+                 15, "learning test peers failed")
+        docker("exec", net, "touch", "/tmp/local-test")
     docker("exec", net, "touch", "/tmp/routes")
     wait_for(lambda: docker("exec", net, "test", "-f", "/tmp/ready", ok=False) == 0,
              10, "network observer not ready")
@@ -171,6 +202,21 @@ def run(root, prefix, mode, library):
         return docker("exec", prefix + "-nginx", "test", "-f", "/run/nginx.pid", ok=False) == 0
 
     wait_for(proxy_started, 105, "proxy failed to start")
+    if mode == "local":
+        docker("exec", prefix + "-agent", "python3", "-I", "-c", """
+import http.client
+from pathlib import Path
+token = Path('/etc/cp/data/data3.a').read_text()
+for auth, code in [('', 401), ('Bearer ' + token, 200)]:
+    conn = http.client.HTTPConnection('127.0.0.2', 80, timeout=5)
+    conn.request('GET', '/api/fixture', headers={'Authorization':auth})
+    response = conn.getresponse()
+    assert response.status == code
+    if code == 200:
+        assert response.read() == b'ok'
+    conn.close()
+""")
+        docker("exec", prefix + "-peers", "test", "!", "-e", "/tmp/leaked")
     require(not probe(nginx), "premature admission")
     proxy = prefix + "-nginx"
     for container in (agent, nginx):
@@ -221,7 +267,7 @@ def run(root, prefix, mode, library):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=("cold", "clock"), default="cold")
+    parser.add_argument("--mode", choices=("cold", "clock", "local"), default="cold")
     parser.add_argument("--clock-library", type=Path, help="Cross-compiled tests/clock.c for Linux amd64")
     options = parser.parse_args()
     if options.clock_library and options.mode != "clock":
@@ -233,5 +279,5 @@ if __name__ == "__main__":
                 docker("volume", "create", prefix + "-" + name)
             run(Path(tmp).resolve(), prefix, options.mode, options.clock_library)
         finally:
-            docker("rm", "-f", *(prefix + "-" + n for n in ("nginx", "agent", "net")), ok=False)
+            docker("rm", "-f", *(prefix + "-" + n for n in ("nginx", "agent", "peers", "net")), ok=False)
             docker("volume", "rm", prefix + "-ipc", prefix + "-state", prefix + "-tls", ok=False)

@@ -59,6 +59,11 @@ def observe():
             else:
                 continue
             counts["packets"] += 1
+            if Path("/tmp/local-test").exists() and proto == 6 and len(ip) >= offset + 4:
+                # Only the two in-namespace mTLS fixtures are additional destinations.
+                # DNS, HTTPS on 443 and all off-namespace traffic remain forbidden.
+                if str(ipaddress.ip_address(addr)) in ("10.0.0.43", "10.0.0.44") and 8443 in struct.unpack_from("!HH", ip, offset):
+                    continue
             if not ipaddress.ip_address(addr).is_loopback:
                 counts["external"] += 1
             if proto in (6, 17):

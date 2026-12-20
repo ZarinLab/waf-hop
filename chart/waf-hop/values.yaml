@@ -11,10 +11,17 @@ gateway:
 shutdown:
   endpointRemovalSeconds: 5
   workerTimeoutSeconds: 55
-# Hybrid only. Existing private services in this release's namespace.
+# For hybrid or local sharing. Existing private services in this release's namespace.
 learning:
   merger: waf-learning-svc
   storage: waf-shared-storage-svc
+# Optional offline sharing through two existing same-namespace mTLS services.
+localLearning:
+  enabled: false
+  mergerIPv4: ""
+  storageIPv4: ""
+  tenant: ""
+  clientSecret: ""
 # Review current package findings before selecting images.
 images:
   agent: ghcr.io/zarinlab/waf-hop-agent@sha256:d4fdbe87499227cbe8ad354016a79e35a5c0c5f6817e82928d5f28f89d713fed
