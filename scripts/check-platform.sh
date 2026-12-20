@@ -26,14 +26,17 @@ k -n inspection create secret generic history-writer --from-literal="credentials
 aws_access_key_id = fixture
 aws_secret_access_key = $(openssl rand -hex 20)"
 k -n inspection run objects --image="$agent" --labels=app=objects --overrides='{
-  "apiVersion":"v1","spec":{"automountServiceAccountToken":false,"volumes":[{"name":"tls","secret":{"secretName":"objects"}}],
+  "apiVersion":"v1","spec":{"automountServiceAccountToken":false,
+  "securityContext":{"sysctls":[{"name":"net.ipv4.ip_unprivileged_port_start","value":"443"}]},"volumes":[{"name":"tls","secret":{"secretName":"objects"}}],
   "containers":[{"name":"objects","volumeMounts":[{"name":"tls","mountPath":"/tls","readOnly":true}]}]}}' \
   --override-type=strategic --command -- python3 -I -c "$(cat tests/object_fixture.py)"
 k -n inspection wait --for=condition=ready pod/objects --timeout=90s
-k -n inspection expose pod objects --port=443 --target-port=9443
+# Keep the test endpoint's pod IP and port identical to the NetworkPolicy
+# destination before and after routing, including on enforcing kind networks.
+k -n inspection expose pod objects --cluster-ip=None --port=443 --target-port=443
 age-keygen -o "$work/identity" 2>/dev/null
 gateway_ip=$(k get service gateway -n default -o jsonpath='{.spec.clusterIP}')
-objects_ip=$(k get service objects -n inspection -o jsonpath='{.spec.clusterIP}')
+objects_ip=$(k get pod objects -n inspection -o jsonpath='{.status.podIP}')
 helm install edge "$RUNNER_TEMP"/waf-hop-*.tgz --kube-context "$context" -n inspection \
     -f examples/platform.yaml -f examples/backup.yaml -f "$RUNNER_TEMP/history.yaml" \
     --set host=app.example.org,tlsSecret=site,trustBundle=lab-ca \
@@ -45,9 +48,28 @@ helm install edge "$RUNNER_TEMP"/waf-hop-*.tgz --kube-context "$context" -n insp
 k -n inspection rollout status deployment/hop-edge --timeout=180s
 k -n inspection exec -i deploy/hop-edge -c agent -- python3 -I - < tests/platform_peer.py
 k -n inspection create job snapshot --from=cronjob/edge-backup
+for _ in {1..20}; do
+    if [[ -n $(k -n inspection get pod -l job-name=snapshot -o name) ]]; then break; fi
+    sleep 1
+done
+k -n inspection wait --for=condition=ready pod -l job-name=snapshot --timeout=40s
+k -n inspection exec -i job/snapshot -- python3 -I - "$objects_ip" <<'PYTHON'
+import socket
+import ssl
+import sys
+
+name = "objects.inspection.svc"
+if socket.gethostbyname(name) != sys.argv[1]:
+    raise RuntimeError("object fixture address mismatch")
+ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+ctx.load_verify_locations(cafile="/trust/ca.crt")
+with socket.create_connection((name, 443), timeout=5) as raw:
+    with ctx.wrap_socket(raw, server_hostname=name) as sock:
+        print("Verified private endpoint", sock.version())
+PYTHON
 if ! k -n inspection wait --for=condition=complete job/snapshot --timeout=120s; then
     k -n inspection get pods
-    k -n inspection logs job/snapshot --tail=4 || true
+    k -n inspection logs -l job-name=snapshot --tail=4 || true
     exit 1
 fi
 read -r stamp count pin < <(k -n inspection logs job/snapshot)

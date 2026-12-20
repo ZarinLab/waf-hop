@@ -64,6 +64,6 @@ class Handler(BaseHTTPRequestHandler):
 
 ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 ctx.load_cert_chain("/tls/tls.crt", "/tls/tls.key")
-server = HTTPServer(("", 9443), Handler)
+server = HTTPServer(("", 443), Handler)
 server.socket = ctx.wrap_socket(server.socket, server_side=True)
 server.serve_forever()
