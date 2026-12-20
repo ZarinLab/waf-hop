@@ -10,7 +10,11 @@ ctr -n k8s.io images import --digests "$archive" >/dev/null
 # Some containerd versions register only a tag and a bare content digest.
 # Give CRI the exact fully qualified name used by Kubernetes.
 source_name=$(ctr -n k8s.io images ls | awk -v digest="$digest" '$3==digest && !found {print $1; found=1}')
-[[ -n "$source_name" ]]
+if [[ -z "$source_name" ]]; then
+    echo "Imported image does not match $digest" >&2
+    ctr -n k8s.io images ls | awk '/waf-hop-history/ {print $1, $3}' >&2
+    exit 1
+fi
 if ! ctr -n k8s.io images ls -q | grep -Fx "$ref" >/dev/null; then
     ctr -n k8s.io images tag "$source_name" "$ref" >/dev/null
 fi
