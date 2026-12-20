@@ -87,10 +87,16 @@ def chart_path():
     return packages[0]
 
 
-def run(*args, body=None, sensitive=False):
-    result = subprocess.run(args, input=body, text=True, stdout=subprocess.PIPE,
-                            stderr=subprocess.DEVNULL if sensitive else None, check=False)
-    require(result.returncode == 0, f"{args[0]} command failed")
+def run(tool, *args, body=None, sensitive=False):
+    options = dict(input=body, text=True, stdout=subprocess.PIPE,
+                   stderr=subprocess.DEVNULL if sensitive else None, timeout=1000)
+    if tool == "helm":
+        result = subprocess.run(["helm", *args], **options)
+    elif tool == "kubectl":
+        result = subprocess.run(["kubectl", *args], **options)
+    else:
+        raise ValueError("Unsupported executable")
+    require(result.returncode == 0, f"{tool} command failed")
     return result.stdout
 
 
@@ -154,7 +160,7 @@ def main():
     args = parser.parse_args()
     try:
         install(args)
-    except (OSError, EOFError, tarfile.TarError, json.JSONDecodeError, KeyError, TypeError, UnicodeError):
+    except (OSError, EOFError, subprocess.TimeoutExpired, tarfile.TarError, json.JSONDecodeError, KeyError, TypeError, UnicodeError):
         sys.exit("Could not read a required tool, gateway or model. Check the inputs.")
     except ValueError as exc:
         sys.exit(str(exc))
