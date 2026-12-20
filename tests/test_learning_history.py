@@ -58,6 +58,15 @@ class History(unittest.TestCase):
         with self.assertRaises(h.Invalid):
             h.load(self.store, "b", STAMP, other, newpin)
 
+    def test_capture_requires_stable_tenant(self):
+        with patch.object(h, "collect", return_value=FILES), patch.object(h.time, "sleep"):
+            self.assertEqual(h.stable_capture(self.root, "tenant"), FILES)
+            with self.assertRaises(h.Invalid):
+                h.stable_capture(self.root, "other")
+        with patch.object(h, "collect", side_effect=[FILES, {}]), patch.object(h.time, "sleep"):
+            with self.assertRaises(h.Invalid):
+                h.stable_capture(self.root, "tenant")
+
     def test_bad_members_and_counts(self):
         for name in ("../remote/escape", "/root/processed/file", "tenant/window_1/remote/file",
                      "other/remote/state", "tenant/unexpected", "tenant/remote/../out"):

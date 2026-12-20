@@ -118,12 +118,22 @@ def install(args):
         digest, encoded = model_data(args.model)
         offline.update(modelSecret="hop-model-" + secrets.token_hex(8), modelSHA256=digest)
     chart = str(chart_path())
-    flags = [args.release, chart, "--namespace", args.namespace, "-f", "-"]
+    flags = [args.release, chart, "--namespace", args.namespace]
+    for path in args.values:
+        require(path.is_file(), "Expected a local Helm values file")
+        flags.extend(["-f", str(path.resolve())])
+    if args.tenant:
+        values["platform"] = {"enabled": True, "tenant": args.tenant, "pullImages": args.pull_images}
+    flags.extend(["-f", "-"])
     body = json.dumps(values)
     run("helm", "template", *flags, body=body)
     print(f"Context {args.context}, namespace {args.namespace}, release {args.release}")
     print(f"Private HTTPS for {args.host} -> HTTP {args.gateway}:{args.port}")
     print(json.dumps(offline, indent=2), flush=True)
+    if args.tenant:
+        print("Shared learning tenant:", args.tenant)
+    for path in args.values:
+        print("Additional Helm values:", path)
     if not args.apply:
         print("Preview only. Use --apply to install.")
         return
@@ -149,8 +159,13 @@ def install(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    for option in ("context", "namespace", "host", "tls-secret", "gateway"):
-        parser.add_argument("--" + option, required=True)
+    options = ("context", "namespace", "host", "tls-secret", "gateway")
+    for option in options:
+        parser.add_argument("--" + option)
+    parser.add_argument("--interactive", action="store_true", help="Prompt for site settings and shared learning")
+    parser.add_argument("--tenant", help="Install the included SmartSync services with this stable UUID")
+    parser.add_argument("-f", "--values", action="append", type=Path, default=[],
+                        help="Additional trusted local Helm values, e.g. backup settings. Repeatable.")
     parser.add_argument("--port", type=int, default=80, help="HTTP Service port")
     parser.add_argument("--release", default="edge")
     parser.add_argument("--ca", help="ConfigMap with the private TLS CA in ca.crt")
@@ -159,6 +174,17 @@ def main():
     parser.add_argument("--apply", action="store_true", help="Create a new release after validation")
     args = parser.parse_args()
     try:
+        for option in options:
+            attr = option.replace("-", "_")
+            if not getattr(args, attr) and args.interactive:
+                setattr(args, attr, input(option + ": ").strip())
+            require(getattr(args, attr), "Missing --" + option)
+        if args.interactive:
+            if not args.tenant:
+                args.tenant = input("Shared learning tenant UUID (blank for chart settings): ").strip()
+            if not args.model:
+                model = input("Advanced model path (blank for bundled model): ").strip()
+                args.model = Path(model) if model else None
         install(args)
     except (OSError, EOFError, subprocess.TimeoutExpired, tarfile.TarError, json.JSONDecodeError, KeyError, TypeError, UnicodeError):
         sys.exit("Could not read a required tool, gateway or model. Check the inputs.")

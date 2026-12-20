@@ -31,6 +31,11 @@ def config():
             raise ValueError("invalid learning identity")
     for role in ("storage", "merger"):
         ip, name = values[role]
+        if not ip:
+            # Services precede Deployments in the same Helm release. No DNS.
+            variable = name.split(".")[0].upper().replace("-", "_") + "_SERVICE_HOST"
+            ip = os.environ[variable]
+            values[role][0] = ip
         if not any(ipaddress.IPv4Address(ip) in ipaddress.ip_network(net)
                    for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")):
             raise ValueError("private learning service required")
@@ -101,7 +106,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def route(self):
         auth = self.headers.get_all("Authorization", [])
         if (self.client_address[0] != "127.0.0.1" or len(auth) != 1
-                or not hmac.compare_digest(auth[0].encode(), self.server.token)):
+                or not hmac.compare_digest(auth[0].encode(), self.server.expected_header)):
             self.send_error(401)
             return
         role = destination(self.command, self.path)
@@ -137,18 +142,28 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 def serve():
     peers = config()
-    for role in ("merger", "storage"):
-        with contextlib.closing(Peer(peers[role])) as peer:
-            peer.connect()
+    # Allow time for a volume to attach and the initial certificates to issue.
+    import time
+    deadline = time.monotonic() + 180
+    for role in ("storage", "merger"):
+        while True:
+            try:
+                with contextlib.closing(Peer(peers[role])) as peer:
+                    peer.connect()
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(2)
     with Relay(LISTEN, Handler) as server:
         server.peers = peers
-        key = secrets.token_hex(32)
-        server.token = ("Bearer " + key).encode()
+        nonce = secrets.token_hex(32)
+        server.expected_header = ("Bearer " + nonce).encode()
         tmp = BEARER.with_suffix(".new")
         tmp.unlink(missing_ok=True)
         with tmp.open("x") as f:
             os.fchmod(f.fileno(), 0o600)
-            f.write(key)
+            f.write(nonce)
         tmp.replace(BEARER)
         Path("/tmp/relay-ready").touch()
         server.serve_forever()

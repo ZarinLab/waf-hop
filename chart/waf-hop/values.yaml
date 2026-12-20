@@ -41,3 +41,26 @@ offline:
   # Optional dedicated Secret with waap.data.gz and the SHA-256 of uncompressed waap.data.
   modelSecret: ""
   modelSHA256: ""
+# Single-release private learning. Use a dedicated namespace per installation.
+platform:
+  enabled: false
+  tenant: ""
+  pullImages: false
+  certificates: cert-manager
+  storage:
+    existingClaim: ""
+    className: ""
+    size: 10Gi
+  backup:
+    enabled: false
+    image: ""
+    hourUTC: 5
+    minuteUTC: 40
+    site: ""
+    bucket: ""
+    region: ""
+    endpointHost: ""
+    endpointIPv4: ""
+    credentialsSecret: ""
+    recipient: ""
+    trustBundle: ""

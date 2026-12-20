@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Sourced only by check-install.sh on a new disposable kind cluster.
+set -euo pipefail
+: "${context:?}" "${name:?}" "${work:?}" "${agent:?}" "${RUNNER_TEMP:?}"
+[[ "$context" == kind-waf-lab-* && "$KUBECONFIG" == "$work/kubeconfig" ]]
+curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 \
+  https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.yaml -o "$work/pki.yaml"
+echo "31988d40b809e2a07393c3fbcb954601bc262fb50e2c6bfb394f8acf57a348fd  $work/pki.yaml" | sha256sum -c -
+k apply --server-side -f "$work/pki.yaml" >/dev/null
+k -n cert-manager rollout status deployment/cert-manager-webhook --timeout=180s
+for node in $("$work/kind" get nodes --name "$name"); do
+    docker exec -i "$node" ctr -n k8s.io images import --digests - <"$RUNNER_TEMP/history.tar" >/dev/null
+done
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=objects.inspection.svc \
+    -addext subjectAltName=DNS:objects.inspection.svc -keyout "$work/objects.key" -out "$work/objects.crt" 2>/dev/null
+k -n inspection create secret tls objects --cert="$work/objects.crt" --key="$work/objects.key"
+k -n inspection create configmap objects --from-file=ca.crt="$work/objects.crt"
+k -n inspection create secret generic history-writer --from-literal="credentials=[default]
+aws_access_key_id = fixture
+aws_secret_access_key = $(openssl rand -hex 20)"
+k -n inspection run objects --image="$agent" --labels=app=objects --overrides='{
+  "apiVersion":"v1","spec":{"automountServiceAccountToken":false,"volumes":[{"name":"tls","secret":{"secretName":"objects"}}],
+  "containers":[{"name":"objects","volumeMounts":[{"name":"tls","mountPath":"/tls","readOnly":true}]}]}}' \
+  --override-type=strategic --command -- python3 -I -c "$(cat tests/object_fixture.py)"
+k -n inspection wait --for=condition=ready pod/objects --timeout=90s
+k -n inspection expose pod objects --port=443 --target-port=9443
+age-keygen -o "$work/identity" 2>/dev/null
+gateway_ip=$(k get service gateway -n default -o jsonpath='{.spec.clusterIP}')
+objects_ip=$(k get service objects -n inspection -o jsonpath='{.spec.clusterIP}')
+helm install edge "$RUNNER_TEMP"/waf-hop-*.tgz --kube-context "$context" -n inspection \
+    -f examples/platform.yaml -f examples/backup.yaml -f "$RUNNER_TEMP/history.yaml" \
+    --set host=app.example.org,tlsSecret=site,trustBundle=lab-ca \
+    --set gateway.namespace=default,gateway.service=gateway,offline.backendLabels.app=gateway \
+    --set offline.gatewayIPv4="$gateway_ip",offline.gatewayTargetPort=8080,offline.pullImages=true \
+    --set platform.pullImages=true,platform.backup.trustBundle=objects \
+    --set platform.backup.endpointHost=objects.inspection.svc,platform.backup.endpointIPv4="$objects_ip" \
+    --set-string platform.backup.recipient="$(age-keygen -y "$work/identity")" --wait --timeout 6m
+k -n inspection rollout status deployment/hop-edge --timeout=180s
+k -n inspection exec -i deploy/hop-edge -c agent -- python3 -I - < tests/platform_peer.py
+k -n inspection create job snapshot --from=cronjob/edge-backup
+if ! k -n inspection wait --for=condition=complete job/snapshot --timeout=120s; then
+    k -n inspection get pods
+    k -n inspection logs job/snapshot
+    exit 1
+fi
+read -r stamp count pin < <(k -n inspection logs job/snapshot)
+[[ "$stamp" =~ ^[0-9]{8}T[0-9]{6}Z$ && "$count" -ge 2 && "$pin" =~ ^[a-f0-9]{64}$ ]]
+for key in "_manifests/waf-learning/east/$stamp.json" "east/$stamp/waf-learning.tar.gz.age"; do
+    mkdir -p "$work/history/$(dirname "$key")"
+    k -n inspection exec objects -- cat "/tmp/example-history/$key" > "$work/history/$key"
+done
+python3 "$RUNNER_TEMP/learning.py" verify --site east --at "$stamp" --store "$work/history" \
+    --identity "$work/identity" --sha256 "$pin"

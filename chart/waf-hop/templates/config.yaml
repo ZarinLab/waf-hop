@@ -1,4 +1,25 @@
 {{- $l := .Values.localLearning -}}
+{{- $p := .Values.platform -}}
+{{- if and $p.backup.enabled (gt (len .Release.Name) 45) -}}
+  {{- fail "use at most 45 release name characters for CronJob names" -}}
+{{- end -}}
+{{- if $p.enabled -}}
+  {{- if not (regexMatch "^[a-z]" .Release.Name) -}}
+    {{- fail "use a platform release name beginning with a letter" -}}
+  {{- end -}}
+  {{- if or (not .Values.offline.enabled) $l.enabled (not $p.tenant) -}}
+    {{- fail "platform requires offline mode, a stable tenant UUID and no external localLearning" -}}
+  {{- end -}}
+  {{- $secrets := compact (list .Values.tlsSecret .Values.offline.modelSecret $p.backup.credentialsSecret) -}}
+  {{- range $suffix := list "client" "merger" "storage" "ca" -}}
+    {{- $secrets = append $secrets (printf "%s-%s" $.Release.Name $suffix) -}}
+  {{- end -}}
+  {{- if ne (len $secrets) (len (uniq $secrets)) -}}
+    {{- fail "use distinct TLS, model, learning and backup Secrets" -}}
+  {{- end -}}
+{{- else if or $p.tenant $p.backup.enabled $p.storage.existingClaim -}}
+  {{- fail "platform settings require platform.enabled" -}}
+{{- end -}}
 {{- if $l.enabled -}}
   {{- if or (not .Values.offline.enabled) (not $l.tenant) (not $l.clientSecret) (not $l.mergerIPv4) (not $l.storageIPv4) (eq $l.clientSecret .Values.tlsSecret) (eq .Values.learning.merger .Values.learning.storage) (ne (len (uniq (list $l.mergerIPv4 $l.storageIPv4 .Values.offline.gatewayIPv4))) 3) -}}
     {{- fail "localLearning requires offline mode, tenant UUID, dedicated clientSecret and distinct gateway and peer services" -}}
@@ -14,9 +35,13 @@ metadata:
   labels:
     {{- include "hop.labels" . | nindent 4 }}
 data:
-  {{- if $l.enabled }}
+  {{- if or $p.enabled $l.enabled }}
   peers.json: |
+    {{- if $p.enabled }}
+    {{- dict "tenant" $p.tenant "merger" (list "" (printf "%s-merger.%s.svc" .Release.Name .Release.Namespace)) "storage" (list "" (printf "%s-storage.%s.svc" .Release.Name .Release.Namespace)) | toJson | nindent 4 }}
+    {{- else }}
     {{- dict "tenant" $l.tenant "merger" (list $l.mergerIPv4 (printf "%s.%s.svc" .Values.learning.merger .Release.Namespace)) "storage" (list $l.storageIPv4 (printf "%s.%s.svc" .Values.learning.storage .Release.Namespace)) | toJson | nindent 4 }}
+    {{- end }}
   relay.py: |
     {{- .Files.Get "files/relay.py" | nindent 4 }}
   {{- end }}

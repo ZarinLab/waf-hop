@@ -4,7 +4,7 @@ Use one merger and one durable Shared Files store for each learning tenant.
 The [chart](../chart/waf-hop/README.md) keeps inspection disconnected by
 default. Optional local sharing uses the agent's file protocol with a
 pod identity and a persistent tenant UUID. It starts no cloud orchestrator.
-The operator owns the two peer Services, their certificates and storage.
+The [umbrella chart](platform.md) can install both Services, their certificates and storage. The following manual setup is for external peers.
 
 ## Connect to an existing private store
 

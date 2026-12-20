@@ -7,6 +7,10 @@ export KUBECONFIG="$work/kubeconfig"
 name="waf-lab-$RANDOM-$RANDOM"
 context="kind-$name"
 cleanup() {
+    if [[ $? -ne 0 && -s "$KUBECONFIG" ]]; then
+        kubectl --context "$context" -n inspection get pods || true
+        kubectl --context "$context" -n inspection get events --field-selector type=Warning || true
+    fi
     if [[ -n "${forward:-}" ]]; then kill "$forward" 2>/dev/null || true; fi
     if [[ -s "$KUBECONFIG" ]]; then "$work/kind" delete cluster --name "$name" || true; fi
     rm -rf "$work"
@@ -44,7 +48,10 @@ k -n default wait --for=condition=ready pod/gateway --timeout=120s
 k -n default expose pod gateway --port=80 --target-port=8080
 k -n default wait --for=jsonpath='{.endpoints[0].conditions.ready}'=true endpointslice \
     -l kubernetes.io/service-name=gateway --timeout=60s
-if ! python3 "$RUNNER_TEMP/install.py" --context "$context" --namespace inspection \
+if [[ "${1:-}" == platform ]]; then
+    # shellcheck source=scripts/check-platform.sh
+    source scripts/check-platform.sh
+elif ! python3 "$RUNNER_TEMP/install.py" --context "$context" --namespace inspection \
     --host app.example.org --tls-secret site --ca lab-ca --gateway default/gateway \
     --model "$RUNNER_TEMP/waap.data" --pull-images --apply; then
     k -n inspection get pods

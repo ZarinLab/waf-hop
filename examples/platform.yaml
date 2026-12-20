@@ -1,0 +1,5 @@
+# Combine with your site values. Generate your own stable tenant UUID.
+platform:
+  enabled: true
+  tenant: "0bdf4536-f410-4502-96d4-e25957ec5726"
+  certificates: cert-manager

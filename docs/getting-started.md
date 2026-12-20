@@ -4,11 +4,13 @@
 
 ## Install on premises
 
+Prefer [one Helm release](platform.md) for the complete platform. For guided discovery run `python3 install.py --interactive`. Pass `--tenant <uuid>` to include the bundled services or use `-f site.yaml` for extra settings. Repeat `-f` for backup settings and the verified history image. Discovered gateway and explicit installer inputs take precedence. Review the preview before adding `--apply`.
+
 Use the installer for a **new offline release** on Kubernetes 1.27 or later. It requires Python 3.10+, Helm 3 or 4 and kubectl. The installer runs on the operator workstation. It never downloads a model or requests a portal token.
 
 Before starting, prepare the [lab prerequisites](#what-you-need-for-a-lab). In particular, have two eligible Linux amd64 nodes, a dedicated namespace, a matching TLS Secret, enforced network isolation and a working HTTP route behind a private ClusterIP Service. Restrict ingress at the gateway and backend. Review the [security guidance](../SECURITY.md#before-deployment). The bundled policy can block real requests.
 
-1. Get `install.py`, `waf-hop-0.2.0.tgz` and `SHA256SUMS` from the [same release](https://github.com/ZarinLab/waf-hop/releases/latest). Put only these files in a fresh directory. Verify the release source and run `sha256sum -c SHA256SUMS` there. On macOS use `shasum -a 256 -c SHA256SUMS`. From a reviewed source checkout, use `python3 tools/install.py` instead.
+1. Get all files including `install.py`, `waf-hop-0.3.0.tgz` and `SHA256SUMS` from the [same release](https://github.com/ZarinLab/waf-hop/releases/latest). Put only these files in a fresh directory. Verify the release source and run `sha256sum -c SHA256SUMS` there. On macOS use `shasum -a 256 -c SHA256SUMS`. From a reviewed source checkout, use `python3 tools/install.py` instead.
 2. Preload both pinned images on each eligible node for a [disconnected installation](../OFFLINE.md#prepare-a-disconnected-lab). On connected nodes, add `--pull-images` to allow kubelet to fetch missing images from GHCR. This leaves pod egress unchanged.
 3. Replace the example values below. Set `--gateway` to the **namespace/Service** for the controller or gateway data plane. Use `--port` for its HTTP Service port (default 80) and `--ca` for a private CA ConfigMap. Omit `--apply` for a read-only preview.
 
@@ -33,7 +35,7 @@ For rotation, create a new Secret with `waap.data.gz` and change **both** [model
 
 ### Optional services
 
-[Internal shared learning, backup and recovery](learning.md) require separate private services and storage. The first install works without them. Hybrid mode is a separate Helm option that may contact the vendor.
+The [platform](platform.md) can provision private learning, storage and scheduled encrypted backup. You can also [connect existing services](learning.md). The first install works without them. Hybrid mode is a separate Helm option that may contact the vendor.
 
 ## Preview the chart
 
@@ -59,7 +61,7 @@ Look for five resources named `hop-edge` in `inspection`. The Service sends TCP 
 | Learning service names in hybrid mode | Private SmartSync and Shared Files Services, durable storage and tested backups |
 | HTTP forwarding to one private Service | Ingress controller or Gateway API data plane, application routes and backends |
 
-The chart does not create public listeners, DNS records, certificate issuers, advanced model downloads, portal credentials or application routes. The [Envoy Gateway example](../examples/envoy-gateway.yaml) is a separate reference manifest. Its structure is checked locally. Live gateway compatibility and support for other controllers remain unverified.
+The chart does not create public listeners, DNS records, public certificate issuers, advanced model downloads, portal credentials or application routes. The [Envoy Gateway example](../examples/envoy-gateway.yaml) is a separate reference manifest. Its structure is checked locally. Live gateway compatibility and support for other controllers remain unverified.
 
 ## Configure the private route
 
@@ -72,7 +74,7 @@ Start with a copy of [examples/values.yaml](../examples/values.yaml) outside the
 
 ### Optional hybrid configuration
 
-For shared learning, set `offline.enabled=false`. Configure the [learning Services](../chart/waf-hop/README.md#values), durable storage and separate egress rules first. To preview the hybrid manifests locally, run the following command. Expect four resources because hybrid mode omits the NetworkPolicy.
+For vendor-connected hybrid learning, set `offline.enabled=false`. Configure the [learning Services](../chart/waf-hop/README.md#values), durable storage and separate egress rules first. To preview the hybrid manifests locally, run the following command. Expect four resources because hybrid mode omits the NetworkPolicy.
 
 ```sh
 helm template edge chart/waf-hop --namespace inspection --set offline.enabled=false

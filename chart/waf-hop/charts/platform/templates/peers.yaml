@@ -1,0 +1,183 @@
+{{- if .Values.enabled }}
+{{- $images := .Files.Get "files.json" | fromJson }}
+{{- $pull := include "platform.pull" . }}
+{{- range $role := list "storage" "merger" }}
+{{- $store := eq $role "storage" }}
+{{- $name := printf "%s-%s" $.Release.Name $role }}
+{{- $labels := dict "waf-hop-learning" $.Release.Name "waf-hop-role" $role }}
+{{- $uid := ternary 10002 10001 $store }}
+{{- $proxy := tpl ($.Files.Get "proxy.conf") (dict "role" $role "release" $.Release.Name "namespace" $.Release.Namespace "tenant" $.Values.tenant "Template" $.Template) }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  type: ClusterIP
+  ipFamilies: [IPv4]
+  selector: {{ $labels | toJson }}
+  ports: [{name: mtls, port: 8443, targetPort: mtls}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels: {{ $labels | toJson }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: waf-hop
+              app.kubernetes.io/instance: {{ $.Release.Name | quote }}
+        {{- if $store }}
+        - podSelector:
+            matchLabels:
+              waf-hop-learning: {{ $.Release.Name | quote }}
+              waf-hop-role: merger
+        {{- end }}
+      ports: [{protocol: TCP, port: 8443}]
+  {{- if $store }}
+  egress: []
+  {{- else }}
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              waf-hop-learning: {{ $.Release.Name | quote }}
+              waf-hop-role: storage
+      ports: [{protocol: TCP, port: 8443}]
+  {{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+data:
+  nginx.conf: |
+    {{- $proxy | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {{ $labels | toJson }}
+  template:
+    metadata:
+      labels: {{ $labels | toJson }}
+      annotations:
+        checksum/config: {{ $proxy | sha256sum | quote }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: {{ not $store }}
+      dnsPolicy: None
+      dnsConfig: {nameservers: ["127.0.0.1"]}
+      nodeSelector:
+        kubernetes.io/os: linux
+        kubernetes.io/arch: amd64
+      securityContext:
+        fsGroup: {{ $uid }}
+        seccompProfile: {type: RuntimeDefault}
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: {{ $role }}
+          image: {{ index $images $role | quote }}
+          imagePullPolicy: {{ $pull }}
+          securityContext:
+            {{- include "platform.security" $uid | nindent 12 }}
+          env:
+            - {name: LOG_LEVEL, value: error}
+            {{- if $store }}
+            - {name: FILESYSTEM_DB_ROOT, value: /db}
+            {{- else }}
+            - {name: APPSEC_MODE, value: standalone}
+            - {name: SHARED_STORAGE_HOST, value: "127.0.0.1:9080"}
+            - {name: FLOCK_ROOT, value: /tmp/cp}
+            {{- end }}
+          readinessProbe:
+            httpGet: {path: /health/ready, port: 8080}
+            timeoutSeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health/live, port: 8081}
+            timeoutSeconds: 3
+            periodSeconds: 15
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          volumeMounts:
+            - {name: data, mountPath: {{ ternary "/db" "/tmp/cp" $store }}}
+        - name: proxy
+          image: {{ $images.proxy | quote }}
+          imagePullPolicy: {{ $pull }}
+          securityContext:
+            {{- include "platform.security" 10003 | nindent 12 }}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              {{- if $store }}
+              cp /config/nginx.conf /tmp/nginx.conf
+              {{- else }}
+              ip="${{ $.Release.Name | upper | replace "-" "_" }}_STORAGE_SERVICE_HOST"
+              echo "$ip" | grep -Eq '^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)[0-9.]+$'
+              sed "s/STORAGE_IP/$ip/g" /config/nginx.conf > /tmp/nginx.conf
+              {{- end }}
+              # Reload projected certificates on rotation without a pod restart.
+              last=$(readlink /identity/..data)
+              nginx -c /tmp/nginx.conf -g 'daemon off;' &
+              pid=$!
+              trap 'kill -QUIT "$pid"; wait "$pid"; exit' TERM INT
+              while kill -0 "$pid" 2>/dev/null; do
+                sleep 10 &
+                wait $!
+                now=$(readlink /identity/..data)
+                if [ "$now" != "$last" ]; then
+                  nginx -t -c /tmp/nginx.conf && kill -HUP "$pid" && last=$now
+                fi
+              done
+              wait "$pid"
+          ports: [{name: mtls, containerPort: 8443}]
+          readinessProbe:
+            tcpSocket: {port: mtls}
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: mtls}
+            periodSeconds: 15
+          resources:
+            requests: {cpu: 25m, memory: 32Mi}
+            limits: {cpu: 500m, memory: 192Mi}
+          volumeMounts:
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: identity, mountPath: /identity, readOnly: true}
+            - {name: scratch, mountPath: /tmp}
+      volumes:
+        - name: data
+          {{- if $store }}
+          persistentVolumeClaim: {claimName: {{ include "platform.claim" $ | quote }}}
+          {{- else }}
+          emptyDir: {sizeLimit: 64Mi}
+          {{- end }}
+        - name: scratch
+          emptyDir: {sizeLimit: 128Mi, medium: Memory}
+        - name: config
+          configMap: {name: {{ $name }}}
+        - name: identity
+          secret:
+            secretName: {{ $name }}
+            defaultMode: 0440
+            items:
+              - {key: ca.crt, path: ca.crt}
+              - {key: tls.crt, path: tls.crt}
+              - {key: tls.key, path: tls.key}
+{{- end }}
+{{- end }}

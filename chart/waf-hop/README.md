@@ -34,6 +34,25 @@ Helm merges overrides with the defaults in `values.yaml`. The chart rejects unkn
 | `offline.gatewayTargetPort` | `80` | Gateway pod port allowed by the offline egress policy. When backendLabels is empty, label the gateway pods with `waf-hop-backend` set to the release name. |
 | `images.agent` | Digest in `values.yaml` | Agent image with the expected entry point, control utility, Python runtime and event format. |
 | `images.nginx` | Digest in `values.yaml` | NGINX image containing the matching attachment, JavaScript module, shell and curl. |
+| `platform.enabled` | `false` | Deploy private SmartSync and Shared Files together. Mutually exclusive with hybrid and external local learning. |
+| `platform.tenant` | empty | Stable lowercase tenant UUID, required for the platform. |
+| `platform.pullImages` | `false` | Permit missing peer and backup image pulls by the node. |
+| `platform.certificates` | `cert-manager` | Create namespaced issuers and certificates or select `existing` for pre-provisioned Secrets. |
+| `platform.storage.size` | `10Gi` | Size of the retained ReadWriteOnce claim. |
+| `platform.storage.className` | empty | Use the default storage class unless set. |
+| `platform.storage.existingClaim` | empty | Reuse a dedicated claim instead of creating one. |
+| `platform.backup.enabled` | `false` | Install a daily encrypted snapshot CronJob. Requires the platform. |
+| `platform.backup.image` | empty | Pinned history image from the matching release. |
+| `platform.backup.hourUTC` | `5` | Daily UTC hour, 0–23. |
+| `platform.backup.minuteUTC` | `40` | UTC minute, 0–59. |
+| `platform.backup.site` | empty | Unique history prefix for this site. |
+| `platform.backup.bucket` | empty | Existing S3 bucket name without a prefix. |
+| `platform.backup.region` | empty | Signing region. |
+| `platform.backup.endpointHost` | empty | Private HTTPS hostname with path-style S3 support. |
+| `platform.backup.endpointIPv4` | empty | One private destination IPv4 allowed on TCP 443. |
+| `platform.backup.credentialsSecret` | empty | Secret containing a restricted AWS credentials file in `credentials`. |
+| `platform.backup.recipient` | empty | Public age recipient for this site. |
+| `platform.backup.trustBundle` | empty | Optional ConfigMap with the private object store CA in `ca.crt`. |
 
 Use the paired WAF Hop runtime images. The agent requires a preinstalled engine with configuration under `/opt/seed`. Hybrid mode requires the exact repositories and digests in `files/images.json`. Offline mode also accepts preloaded mirrors with those same digests and defaults to preloaded images. A digest pins the bytes. It does not attest to their origin or security. Review provenance, advisories and interoperability before using either image.
 
