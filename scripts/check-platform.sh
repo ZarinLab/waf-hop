@@ -9,7 +9,9 @@ echo "31988d40b809e2a07393c3fbcb954601bc262fb50e2c6bfb394f8acf57a348fd  $work/pk
 k apply --server-side -f "$work/pki.yaml" >/dev/null
 k -n cert-manager rollout status deployment/cert-manager-webhook --timeout=180s
 for node in $("$work/kind" get nodes --name "$name"); do
-    docker exec -i "$node" ctr -n k8s.io images import --digests - <"$RUNNER_TEMP/history.tar" >/dev/null
+    docker cp "$RUNNER_TEMP/history.tar" "$node:/tmp/history.tar"
+    docker cp "$RUNNER_TEMP/history.yaml" "$node:/tmp/history.yaml"
+    docker exec -i "$node" bash -s -- /tmp/history.tar /tmp/history.yaml <scripts/import-history.sh
 done
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=objects.inspection.svc \
     -addext subjectAltName=DNS:objects.inspection.svc -keyout "$work/objects.key" -out "$work/objects.crt" 2>/dev/null
@@ -40,7 +42,7 @@ k -n inspection exec -i deploy/hop-edge -c agent -- python3 -I - < tests/platfor
 k -n inspection create job snapshot --from=cronjob/edge-backup
 if ! k -n inspection wait --for=condition=complete job/snapshot --timeout=120s; then
     k -n inspection get pods
-    k -n inspection logs job/snapshot
+    k -n inspection logs job/snapshot --tail=4 || true
     exit 1
 fi
 read -r stamp count pin < <(k -n inspection logs job/snapshot)

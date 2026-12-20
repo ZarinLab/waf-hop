@@ -16,11 +16,12 @@ With PyYAML installed for `python3`, use `./scripts/check.sh` directly. The scri
 | --- | --- |
 | Helm lint | Default mode with a private gateway IP, example values and explicit hybrid mode in strict mode |
 | [Python tests](tests/check.py) | Rendered resources, invalid settings, gateway wiring, reference coverage and simulated readiness checks |
+| [Platform tests](tests/test_platform.py) | Peer identity, default deny, retained storage, backup isolation and input validation |
 | [JavaScript tests](tests/gate.mjs) | Request admission with fresh, stale, malformed and missing state |
 
 For changes to disconnected operation, also run the [isolated cold-start test](OFFLINE.md#run-the-cold-start-test) with preloaded images.
 
-The [inspection workflow](.github/workflows/inspection.yml) runs for same-repository pull requests targeting main, pushes to main and manual dispatches. Each run uses a disposable GitHub-hosted Linux machine with read-only repository access. It stages pinned inputs, checks the packaged chart, runs isolated cold starts and installs the release in a disposable Kubernetes cluster. Fork pull requests require a maintainer to review and bring the changes onto a trusted branch before these jobs run.
+The [inspection workflow](.github/workflows/inspection.yml) runs for same-repository pull requests targeting main, pushes to main and manual dispatches. Each run uses a disposable GitHub-hosted Linux machine with read-only repository access. It stages pinned inputs, checks the packaged chart, runs isolated cold starts and installs the release in a disposable Kubernetes cluster. The required verification job also installs the umbrella chart into a second disposable cluster with cert-manager and checks a synthetic merge and an encrypted round trip to a TLS object fixture. The default kind network does not establish NetworkPolicy enforcement. Test isolation with the target CNI. Fork pull requests require a maintainer to review and bring the changes onto a trusted branch before these jobs run.
 
 ## Prepare a pull request
 

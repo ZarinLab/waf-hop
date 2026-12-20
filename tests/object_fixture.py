@@ -34,7 +34,7 @@ class Handler(BaseHTTPRequestHandler):
                 size = int(self.rfile.readline(256).split(b";")[0], 16)
                 if not size:
                     while self.rfile.readline(1024).strip():
-                        pass
+                        continue
                     break
                 data += self.rfile.read(size)
                 self.rfile.read(2)
@@ -56,7 +56,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.object_path()
-        self.respond(200, path.read_bytes()) if path.exists() else self.respond(404)
+        if path.exists():
+            self.respond(200, path.read_bytes())
+        else:
+            self.respond(404)
 
 
 ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)

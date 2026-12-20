@@ -2,10 +2,14 @@
 import gzip
 import http.client
 import json
+import os
+import socket
+import ssl
 from pathlib import Path
 import time
 
-tenant = json.loads(Path("/opt/hop/peers.json").read_text())["tenant"]
+peers = json.loads(Path("/opt/hop/peers.json").read_text())
+tenant = peers["tenant"]
 headers = {"Authorization": "Bearer " + Path("/etc/cp/data/data3.a").read_text(),
            "Content-Type": "application/json", "X-Tenant-Id": tenant}
 
@@ -25,6 +29,22 @@ def request(method, path, payload=None, expected=(200,)):
         conn.close()
 
 
+def check_identity_required(role):
+    _, name = peers[role]
+    address = os.environ[name.split(".")[0].upper().replace("-", "_") + "_SERVICE_HOST"]
+    # Trust the server, deliberately omit the client chain.
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+    ctx.load_verify_locations(cafile="/opt/learning/ca.crt")
+    with socket.create_connection((address, 8443), timeout=5) as raw:
+        with ctx.wrap_socket(raw, server_hostname=name) as sock:
+            sock.sendall(b"GET /api/ HTTP/1.1\r\nHost: fixture\r\nConnection: close\r\n\r\n")
+            if sock.recv(128).split()[1] != b"400":
+                raise RuntimeError("missing client certificate was not rejected")
+
+
+for role in ("merger", "storage"):
+    check_identity_required(role)
 request("GET", "/api/another/tenant", expected=(403,))
 request("GET", f"/api/?list-type=2&prefix=another/", expected=(403,))
 request("POST", "/api/admin", {}, (403,))

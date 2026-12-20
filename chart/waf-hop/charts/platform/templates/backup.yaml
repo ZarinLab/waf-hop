@@ -76,7 +76,7 @@ spec:
           containers:
             - name: snapshot
               image: {{ $b.image | quote }}
-              imagePullPolicy: {{ include "platform.pull" . }}
+              imagePullPolicy: {{ if hasPrefix "ghcr.io/zarinlab/waf-hop-history@" $b.image }}Never{{ else }}{{ include "platform.pull" . }}{{ end }}
               securityContext:
                 {{- include "platform.security" 10002 | nindent 16 }}
               args:

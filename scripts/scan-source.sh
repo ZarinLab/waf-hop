@@ -24,7 +24,10 @@ rules=()
 for group in bash yaml/github-actions python/lang/security javascript/lang/security c; do
     rules+=(--config "$tmp/rules/$group")
 done
+# Go templates are not YAML. Trivy checks both packaged render paths in
+# the runtime job and the source scan still covers executable chart files.
 "$tmp/opengrep" scan --enable-interfile --disable-nosem --no-git-ignore --exclude=.git --exclude=chart/waf-hop/templates \
+    --exclude=chart/waf-hop/charts/platform/templates \
     --json "${rules[@]}" . > "$tmp/code.json"
 jq -c '.errors[] | {path,level,line:.spans[0].start.line}' "$tmp/code.json"
 jq -c '.results[] | {severity:.extra.severity,rule:.check_id,file:.path,line:.start.line}' "$tmp/code.json"

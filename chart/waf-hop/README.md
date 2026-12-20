@@ -36,7 +36,7 @@ Helm merges overrides with the defaults in `values.yaml`. The chart rejects unkn
 | `images.nginx` | Digest in `values.yaml` | NGINX image containing the matching attachment, JavaScript module, shell and curl. |
 | `platform.enabled` | `false` | Deploy private SmartSync and Shared Files together. Mutually exclusive with hybrid and external local learning. |
 | `platform.tenant` | empty | Stable lowercase tenant UUID, required for the platform. |
-| `platform.pullImages` | `false` | Permit missing peer and backup image pulls by the node. |
+| `platform.pullImages` | `false` | Permit peer and private mirror pulls by the node. The release history archive always uses Never. |
 | `platform.certificates` | `cert-manager` | Create namespaced issuers and certificates or select `existing` for pre-provisioned Secrets. |
 | `platform.storage.size` | `10Gi` | Size of the retained ReadWriteOnce claim. |
 | `platform.storage.className` | empty | Use the default storage class unless set. |

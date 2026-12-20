@@ -15,12 +15,12 @@ Review the pinned images and current advisories. Check [network isolation](OFFLI
 - **OpenGrep** checks source, tests and workflows with pinned rules. Parser errors and findings rated ERROR fail the check. Review warnings in the job log.
 - **Trivy** checks the source tree for secrets. A match fails CI without printing the matched value.
 - **actionlint and ShellCheck** validate workflow and shell syntax.
-- **Trivy runtime scans** check the rendered offline, supplied-model and hybrid manifests and both WAF Hop images by digest. Raw Helm templates are excluded from OpenGrep because they contain template expressions.
+- **Trivy runtime scans** check the rendered offline, supplied-model, hybrid and platform manifests, both WAF Hop images and both SmartSync images by digest. Raw Helm templates are excluded from OpenGrep because they contain template expressions.
 
 ## Runtime checks
 
 CI rejects any Kubernetes finding and any Medium, High or Critical
-vulnerability in either image. It requires Kubernetes coverage for both
+vulnerability in the scanned images. It requires Kubernetes coverage for both
 modes, Alpine coverage for both images and a Go scan of the bundled
 `yq` executable. Review lower-severity image findings in the logs.
 
@@ -30,6 +30,15 @@ matches both rendered deployments against the [reviewed image pair](chart/waf-ho
 It rejects unknown registries, repositories, digests and additional containers.
 Trivy alone checks the registry hostname and can flag GHCR without the
 project's trust data. No finding IDs are ignored.
+
+Run `scripts/scan-platform.sh` for the additional learning workloads. The
+[platform tests](tests/test_platform.py) check the peer pins and backup
+image reference in the rendered example. The inspection and release jobs run
+`scripts/build-history.sh` to scan the OCI archive before use. A private
+mirror or replacement image is the operator's responsibility. Keep the
+backup credentials in a dedicated Secret and restrict its object prefixes.
+Only the public encryption recipient belongs in values. Isolate workloads
+with a default-deny policy and check for additive grants in the namespace.
 
 Both containers run as separate non-root users with all Linux capabilities
 dropped, read-only roots, privilege escalation disabled and runtime default
@@ -51,5 +60,7 @@ The [policy](scripts/security-patch.mjs) checks the exact diff and requires all
 build and security jobs to succeed on the current commit against up-to-date
 `main`. The decision runs from `main` without executing pull request code.
 Add a `hold` label or request review to keep a patch open. Image changes,
-other upgrades and unresolved findings need maintainer review. Releases and
-image publication remain manual.
+other upgrades and unresolved findings need maintainer review. A version bump on protected
+`main` triggers a chart release after inspection and security checks. The
+history image ships as an offline OCI archive. This workflow does not push
+images to a registry.

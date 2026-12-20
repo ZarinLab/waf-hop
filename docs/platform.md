@@ -53,7 +53,7 @@ By default the chart creates namespaced cert-manager issuers, a dedicated CA and
 
 Use a private HTTPS object store supporting path-style addresses and conditional puts. Configure versioning, retention and alerts for failed or missing snapshots. Create a Secret containing an AWS shared credentials file under key `credentials` with a restricted `[default]` profile. Permit only object creation and readback under this site's data and manifest prefixes. Never grant deletion. Keep the age private identity off cluster.
 
-Import the verified `history.tar` on each eligible containerd node with `ctr -n k8s.io images import --digests history.tar`, or mirror the archive by digest to your registry. The reference in `history.yaml` identifies the imported image. No public registry pull is required. For a source build use `scripts/build-history.sh` on Linux amd64 with Docker, Skopeo, jq and Trivy.
+Import the verified `history.tar` on each eligible containerd node with `bash import-history.sh history.tar history.yaml` (requires node-level access to `ctr` and `crictl`), or mirror the archive by digest to your registry. The reference in `history.yaml` identifies the imported image. No public registry pull is required. For a source build use `scripts/build-history.sh` on Linux amd64 with Docker, Skopeo, jq and Trivy.
 
 Copy [backup.yaml](../examples/backup.yaml) to a private file, replace the placeholders and remove its example image. Use your own public recipient. For a private CA set `platform.backup.trustBundle` to a ConfigMap containing `ca.crt`. Only the backup pod gets credentials and egress to cluster DNS and the configured private endpoint IP on TCP 443. Verify DNS labels and destination NAT behavior on your CNI. Add both files to the same Helm invocation:
 
