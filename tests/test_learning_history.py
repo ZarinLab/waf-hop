@@ -3,7 +3,7 @@ from pathlib import Path
 import gzip
 import io
 import json
-import os
+from unittest.mock import patch
 import subprocess
 import sys
 import tarfile
@@ -29,7 +29,7 @@ class History(unittest.TestCase):
         for i in ("one", "two"):
             key = self.root / i
             subprocess.run(["age-keygen", "-o", str(key)], check=True, capture_output=True)
-            recipient = h.run(["age-keygen", "-y", str(key)]).decode().strip()
+            recipient = subprocess.check_output(["age-keygen", "-y", str(key)]).decode().strip()
             self.keys.append((key, recipient))
 
     def test_transfer_and_restore(self):
@@ -40,8 +40,8 @@ class History(unittest.TestCase):
             h.save(self.store, "a", STAMP, recipient, FILES)
         with self.assertRaises(h.Invalid):
             h.load(self.store, "a", STAMP, key, "0" * 64)
-        cli = [sys.executable, "-B", str(ROOT / "tools/learning.py")]
-        result = h.run(cli + ["transfer", "--site", "a", "--store", str(self.root),
+        tool = str(ROOT / "tools/learning.py")
+        result = subprocess.check_output(["python3", "-B", tool, "transfer", "--site", "a", "--store", str(self.root),
                              "--identity", str(key), "--at", STAMP, "--sha256", pin,
                              "--to-store", str(self.root), "--to-site", "b", "--recipient", dest])
         newpin = result.decode().split()[-1]
@@ -85,9 +85,11 @@ class History(unittest.TestCase):
         (root / "link").symlink_to(raw)
         with self.assertRaises(h.Invalid):
             h.collect(root)
-        os.chmod(root, 0o755)
-        with self.assertRaises(h.Invalid):
-            h.stage(root, "a", STAMP, FILES)
+        with patch.object(Path, "lstat") as info:
+            info.return_value.st_mode = 0o040755
+            info.return_value.st_uid = root.stat().st_uid
+            with self.assertRaises(h.Invalid):
+                h.stage(root, "a", STAMP, FILES)
 
 
 if __name__ == "__main__":

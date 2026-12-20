@@ -23,3 +23,4 @@ compare_render() {
 compare_render --set offline.gatewayIPv4=10.0.0.42
 compare_render -f examples/values.yaml
 compare_render --set offline.enabled=false
+compare_render --set offline.gatewayIPv4=10.0.0.42,localLearning.enabled=true,localLearning.clientSecret=learning-client,localLearning.storageIPv4=10.0.0.43,localLearning.mergerIPv4=10.0.0.44,localLearning.tenant=1ec3662c-7e14-4817-a38c-f1386174e008

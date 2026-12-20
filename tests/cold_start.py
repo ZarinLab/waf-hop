@@ -90,6 +90,10 @@ def run(root, prefix, mode, library):
     # Substitute only the private Service address for the isolated test backend.
     require(data["nginx.conf"].count("10.0.0.42:80") == 1, "unexpected upstream")
     data["nginx.conf"] = data["nginx.conf"].replace("10.0.0.42:80", "127.0.0.1:80")
+    if mode == "local":
+        # Simulated peers share this network namespace. Give the proxy its own address.
+        require(data["nginx.conf"].count("listen 8443 ") == 2, "unexpected listeners")
+        data["nginx.conf"] = data["nginx.conf"].replace("listen 8443 ", "listen 127.0.0.1:8443 ")
     fixture = clock_check.prepare(root, data, library) if mode == 'clock' else []
     for name, contents in data.items():
         (root / name).write_text(contents)

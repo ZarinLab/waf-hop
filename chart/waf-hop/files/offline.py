@@ -41,7 +41,7 @@ def learning(start=False):
     if start:
         marker = Path("/tmp/relay-ready")
         marker.unlink(missing_ok=True)
-        proc = subprocess.Popen([sys.executable, "-I", "/opt/hop/relay.py"])
+        proc = subprocess.Popen(["python3", "-I", "/opt/hop/relay.py"])
         for _ in range(250):
             if proc.poll() is not None:
                 raise RuntimeError("learning relay exited")

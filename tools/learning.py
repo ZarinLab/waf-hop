@@ -45,7 +45,13 @@ def digest(data):
 
 
 def run(args, data=b""):
-    proc = subprocess.run(args, input=data, capture_output=True, timeout=90)
+    program, *arguments = args
+    if program == "age":
+        proc = subprocess.run(["age", *arguments], input=data, capture_output=True, timeout=90)
+    elif program == "aws":
+        proc = subprocess.run(["aws", *arguments], input=data, capture_output=True, timeout=90)
+    else:
+        raise Invalid("unexpected command")
     require(proc.returncode == 0, "command failed: " + args[0])
     return proc.stdout
 
