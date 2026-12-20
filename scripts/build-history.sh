@@ -8,7 +8,11 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 skopeo copy "docker-daemon:$name:local" "oci:$tmp:$name:local"
 digest=$(jq -er 'if (.manifests|length)==1 then .manifests[0].digest else error("expected one manifest") end' "$tmp/index.json")
-jq --arg ref "$name@$digest" '.manifests[0].annotations["io.containerd.image.name"] = $ref' "$tmp/index.json" >"$tmp/index.new"
+jq --arg name "$name" --arg tag "sha-${digest#sha256:}" '
+  .manifests[0].annotations = {
+    "org.opencontainers.image.ref.name": $tag,
+    "io.containerd.image.name": ($name + ":" + $tag)
+  }' "$tmp/index.json" >"$tmp/index.new"
 mv "$tmp/index.new" "$tmp/index.json"
 [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
 printf 'platform:\n  backup:\n    image: %s@%s\n' "$name" "$digest" > "$out/history.yaml"

@@ -6,7 +6,13 @@ values=${2:?provide the matching history.yaml}
 ref=$(awk '$1 == "image:" {print $2}' "$values")
 [[ "$ref" =~ ^ghcr\.io/zarinlab/waf-hop-history@sha256:[a-f0-9]{64}$ ]]
 digest=${ref#*@}
-ctr -n k8s.io images import --digests "$archive" >/dev/null
+# An implicit import-YYYY-MM-DD alias can be absent from the CRI image store
+# even when inspecti resolves the manifest. Use the repository for every name.
+flags=(--base-name "${ref%@*}" --digests)
+if ctr -n k8s.io images import --help | grep -F -- '--local' >/dev/null; then
+    flags+=(--local)
+fi
+ctr -n k8s.io images import "${flags[@]}" "$archive" >/dev/null
 # Some containerd versions register only a tag and a bare content digest.
 # Give CRI the exact fully qualified name used by Kubernetes.
 source_name=$(ctr -n k8s.io images ls | awk -v digest="$digest" '$3==digest && !found {print $1; found=1}')

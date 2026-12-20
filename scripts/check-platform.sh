@@ -14,6 +14,10 @@ for node in $("$work/kind" get nodes --name "$name"); do
     docker exec -i "$node" sh -ec 'cat > /tmp/history.yaml' <"$RUNNER_TEMP/history.yaml"
     docker exec -i "$node" bash -s -- /tmp/history.tar /tmp/history.yaml <scripts/import-history.sh
 done
+# Start a real container through CRI before provisioning the learning services.
+history_image=$(awk '$1=="image:" {print $2}' "$RUNNER_TEMP/history.yaml")
+k -n inspection run history-check --restart=Never --image="$history_image" --image-pull-policy=Never -- --help
+k -n inspection wait --for=jsonpath='{.status.phase}'=Succeeded pod/history-check --timeout=45s
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=objects.inspection.svc \
     -addext subjectAltName=DNS:objects.inspection.svc -keyout "$work/objects.key" -out "$work/objects.crt" 2>/dev/null
 k -n inspection create secret tls objects --cert="$work/objects.crt" --key="$work/objects.key"
