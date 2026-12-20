@@ -64,3 +64,26 @@ curl --noproxy '*' --fail --show-error --max-time 10 \
 Compare the response with the expected backend result. Verify the client address at the proxy, agent, gateway and application using sanitized lab observations. Check the application sees the original host and HTTPS scheme. Test user-supplied forwarding and `X-Envoy-*` headers. Some vendor headers can pass through. Disable downstream trust in unverified identity or routing headers.
 
 Continue with the [acceptance and recovery checks](operations.md) before drawing conclusions about compatibility.
+
+## Check proxy shutdown independently
+
+The Helm chart controls WAF Hop. The gateway controller owns its own
+proxy pods. Check the node shutdown allowance for ordinary pods after
+reserving time for critical workloads. For example, with 40 seconds
+available, the following fragment under the existing EnvoyProxy
+`spec` leaves 15 seconds for exit and cleanup.
+
+```yaml
+shutdown:
+  drainTimeout: 25s
+  minDrainDuration: 10s
+  healthCheckFailureDelay: 0s
+```
+
+Use zero delay only when the upstream load balancer needs no additional
+health-check interval. Review the [shutdown options](https://gateway.envoyproxy.io/docs/tasks/operations/graceful-shutdown/)
+for your controller version. Dry-run the manifest, then inspect the
+generated Deployment and its pre-stop arguments. Keep one spare replica
+during upgrades. Account for the old proxies' drain time when setting
+minimum readiness. Test reconnects and verify both proxy and shutdown
+manager exit codes before scheduling node maintenance.

@@ -36,6 +36,34 @@ def render(*flags, release="edge", valid=True):
 
 
 class Chart(unittest.TestCase):
+    def test_ordered_shutdown(self):
+        for mode in ("offline.enabled=false", "offline.gatewayIPv4=10.0.0.42"):
+            for withdraw, workers in ((5, 55), (1, 1), (30, 60), (60, 300)):
+                with self.subTest(mode=mode, withdraw=withdraw, workers=workers):
+                    settings = mode
+                    if (withdraw, workers) != (5, 55):
+                        settings += f",shutdown.endpointRemovalSeconds={withdraw},shutdown.workerTimeoutSeconds={workers}"
+                    docs = render("--set", settings)
+                    deployment = docs["Deployment"]["spec"]
+                    pod = deployment["template"]["spec"]
+                    hooks = {c["name"]: c["lifecycle"]["preStop"]["exec"]["command"]
+                             for c in pod["containers"]}
+                    self.assertEqual(hooks["nginx"][:2], ["sh", "-ec"])
+                    self.assertTrue(hooks["nginx"][2].startswith(f"sleep {withdraw}; kill -QUIT 1;"))
+                    conf = docs["ConfigMap"]["data"]["nginx.conf"]
+                    self.assertEqual(re.findall(r"worker_shutdown_timeout (.+);", conf), [f"{workers}s"])
+                    self.assertEqual(hooks["agent"], ["sh", "-ec", f"sleep {withdraw + workers + 20}"])
+                    grace = withdraw + workers + 30
+                    self.assertEqual(pod["terminationGracePeriodSeconds"], grace)
+                    self.assertGreaterEqual(deployment["minReadySeconds"], grace)
+
+    def test_reject_invalid_shutdown(self):
+        for setting in ("endpointRemovalSeconds=0", "endpointRemovalSeconds=61",
+                        "workerTimeoutSeconds=-1", "workerTimeoutSeconds=301",
+                        "workerTimeoutSeconds=5s", "workerTimeoutSeconds=true", "extra=1"):
+            with self.subTest(setting=setting):
+                render("--set", "offline.enabled=false,shutdown." + setting, valid=False)
+
     def test_filesystem_boundary(self):
         for flags in ("offline.enabled=false", "offline.gatewayIPv4=10.0.0.42"):
             pod = render("--set", flags)["Deployment"]["spec"]["template"]["spec"]
