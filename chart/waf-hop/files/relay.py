@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import secrets
 import socket
+import socketserver
 import ssl
 import threading
 from urllib.parse import unquote, urlsplit
@@ -67,6 +68,11 @@ class Peer(http.client.HTTPSConnection):
 class Relay(http.server.ThreadingHTTPServer):
     slots = threading.BoundedSemaphore(24)
     request_queue_size = 64
+
+    def server_bind(self):
+        # HTTPServer looks up a reverse DNS name even for a literal bind address.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address
 
     def process_request(self, request, address):
         self.slots.acquire()

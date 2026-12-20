@@ -1,8 +1,16 @@
 """Disposable mTLS endpoints for the isolated startup test."""
 import http.server
 from pathlib import Path
+import socketserver
 import ssl
 import threading
+
+
+class Fixture(http.server.ThreadingHTTPServer):
+    def server_bind(self):
+        # HTTPServer looks up a reverse DNS name even for a literal bind address.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -30,7 +38,7 @@ ctx.load_cert_chain("/test/tls.crt", "/test/tls.key")
 ctx.load_verify_locations("/test/ca.crt")
 ctx.verify_mode = ssl.CERT_REQUIRED
 for addr in ("10.0.0.43", "10.0.0.44"):
-    server = http.server.ThreadingHTTPServer((addr, 8443), Handler)
+    server = Fixture((addr, 8443), Handler)
     server.socket = ctx.wrap_socket(server.socket, server_side=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
 Path("/tmp/test-peers").touch()
