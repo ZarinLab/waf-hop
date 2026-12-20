@@ -1,3 +1,6 @@
+{{- $withdraw := int .Values.shutdown.endpointRemovalSeconds -}}
+{{- $agentWait := add $withdraw (int .Values.shutdown.workerTimeoutSeconds) 20 -}}
+{{- $grace := add $agentWait 10 -}}
 {{- $pins := .Files.Get "files/images.json" | fromJson -}}
 {{- range $role := list "nginx" "agent" -}}
   {{- $image := index $.Values.images $role -}}
@@ -45,6 +48,8 @@ metadata:
     {{- include "hop.labels" . | nindent 4 }}
 spec:
   replicas: 2
+  # Space retirements even when both replacement pods become ready quickly.
+  minReadySeconds: {{ $grace }}
   strategy:
     type: RollingUpdate
     rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
@@ -68,7 +73,7 @@ spec:
       dnsConfig:
         nameservers: ["127.0.0.1"]
       {{- end }}
-      terminationGracePeriodSeconds: 90
+      terminationGracePeriodSeconds: {{ $grace }}
       nodeSelector:
         kubernetes.io/os: linux
         kubernetes.io/arch: amd64
@@ -141,7 +146,7 @@ spec:
           lifecycle:
             preStop:
               exec:
-                command: [sh, -ec, "sleep 5; kill -QUIT 1; while kill -0 1 2>/dev/null; do sleep 1; done"]
+                command: [sh, -ec, "sleep {{ $withdraw }}; kill -QUIT 1; while kill -0 1 2>/dev/null; do sleep 1; done"]
           resources:
             requests: {cpu: 100m, memory: 128Mi}
             limits: {cpu: "1", memory: 512Mi}
@@ -209,7 +214,7 @@ spec:
           lifecycle:
             preStop:
               exec:
-                command: [sh, -ec, "sleep 80"]
+                command: [sh, -ec, "sleep {{ $agentWait }}"]
           resources:
             requests: {cpu: 250m, memory: 2Gi}
             limits: {cpu: "2", memory: 4Gi}

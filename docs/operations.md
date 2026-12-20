@@ -105,7 +105,31 @@ Before starting, save the previous chart, values, image digests, external resour
 
 Use new names for rotated TLS Secrets and CA ConfigMaps and retain the old ones through rollback. The template checksum covers generated configuration only. File mounts using `subPath` need pod replacement. Confirm old and new trust chains overlap. A shared certificate expiry can withdraw both replicas.
 
-For graceful termination NGINX waits five seconds before requesting shutdown, with a 55-second worker shutdown timeout. The agent's pre-stop hook waits 80 seconds within a 90-second pod grace period. Active connections can outlast a 300-second idle timeout and be interrupted during shutdown. Check drain behavior before replacing the next pod.
+### Graceful shutdown
+
+On pod deletion, NGINX waits for endpoint withdrawal, then receives SIGQUIT.
+Workers finish active requests up to the configured limit. The agent waits
+for both intervals plus 20 seconds. The pod has ten more seconds to exit.
+The default intervals of 5 and 55 seconds give an 80-second agent wait
+and a 90-second pod grace period.
+
+For example, to allow slower endpoint withdrawal and one minute for requests,
+set these [chart values](../chart/waf-hop/README.md) in either mode.
+
+```yaml
+shutdown:
+  endpointRemovalSeconds: 15
+  workerTimeoutSeconds: 60
+```
+
+This gives a 95-second agent wait and 105 seconds of pod grace. A replacement
+must remain ready for that grace period before it counts as available.
+When shortening the intervals, allow for the previous pods' longer settings.
+Confirm spare scheduling capacity, watch both ready endpoints, and verify
+a short transfer and a long-lived stream during a staged rollout. Streams
+can be interrupted at the worker limit, including on NGINX reload.
+A node shutdown can cut the pod grace period short. Check the effective
+node budget and the gateway's own drain settings separately.
 
 ## Roll back safely
 

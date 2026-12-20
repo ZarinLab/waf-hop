@@ -6,6 +6,11 @@ gateway:
   namespace: private-gateway
   service: private-ingress
   port: 80
+# Seconds to withdraw the endpoint, then finish active NGINX requests.
+# The chart derives the agent wait and pod grace period from this pair.
+shutdown:
+  endpointRemovalSeconds: 5
+  workerTimeoutSeconds: 55
 # Hybrid only. Existing private services in this release's namespace.
 learning:
   merger: waf-learning-svc

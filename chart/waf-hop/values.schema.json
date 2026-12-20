@@ -7,7 +7,8 @@
     "gateway",
     "learning",
     "images",
-    "offline"
+    "offline",
+    "shutdown"
   ],
   "properties": {
     "host": {
@@ -130,6 +131,26 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 65535
+        }
+      }
+    },
+    "shutdown": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "endpointRemovalSeconds",
+        "workerTimeoutSeconds"
+      ],
+      "properties": {
+        "endpointRemovalSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "workerTimeoutSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300
         }
       }
     }
