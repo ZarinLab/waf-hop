@@ -1,0 +1,63 @@
+name: Main
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    uses: ./.github/workflows/inspection.yml
+  security:
+    uses: ./.github/workflows/security.yml
+  release:
+    needs: [verify, security]
+    if: github.repository == 'ZarinLab/waf-hop' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency: stable-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check declared stable version and exact main commit
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(awk '/^version:/ {print $2}' chart/waf-hop/Chart.yaml)
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          tag=v$version
+          last=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [[ "$last" == "$tag" ]]; then exit 0; fi
+          [[ "$(printf '%s\n' "$last" "$tag" | sort -V | tail -1)" == "$tag" ]]
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            echo "Existing tag without matching latest release. Inspect before retrying." >&2
+            exit 1
+          fi
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Package and compare the exact tested chart
+        if: steps.candidate.outputs.tag
+        run: |
+          set -euo pipefail
+          curl --proto '=https' -fsS --retry 3 https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz -o "$RUNNER_TEMP/helm.tgz"
+          (cd "$RUNNER_TEMP" && echo '6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656  helm.tgz' | sha256sum -c - && tar xzf helm.tgz linux-amd64/helm)
+          mkdir dist
+          PATH="$RUNNER_TEMP/linux-amd64:$PATH" scripts/check-package.sh dist
+
+      - name: Publish checksummed assets from the verified revision
+        if: steps.candidate.outputs.tag
+        env:
+          TAG: ${{ steps.candidate.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          (cd dist && sha256sum ./* >SHA256SUMS && sha256sum -c SHA256SUMS)
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "$TAG" --generate-notes

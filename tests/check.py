@@ -64,6 +64,29 @@ class Chart(unittest.TestCase):
             with self.subTest(setting=setting):
                 render("--set", "offline.enabled=false,shutdown." + setting, valid=False)
 
+    def test_local_learning_is_explicit_and_limited(self):
+        settings = ("offline.gatewayIPv4=10.0.0.42,localLearning.enabled=true,"
+                    "localLearning.storageIPv4=10.0.0.43,localLearning.mergerIPv4=10.0.0.44,"
+                    "localLearning.tenant=0bdf4536-f410-4502-96d4-e25957ec5726,"
+                    "localLearning.clientSecret=learning-client")
+        docs = render("--set", settings)
+        pod = docs["Deployment"]["spec"]["template"]["spec"]
+        nginx, agent = pod["containers"]
+        self.assertNotIn("learning-client", str(nginx))
+        self.assertIn("learning-client", str(agent))
+        self.assertNotIn("AWS_", str(pod))
+        self.assertEqual(pod["dnsPolicy"], "None")
+        rules = docs["NetworkPolicy"]["spec"]["egress"]
+        self.assertEqual(len(rules), 3)
+        for role, rule in zip(("merger", "storage"), rules[1:]):
+            self.assertEqual(rule["ports"], [{"protocol": "TCP", "port": 8443}])
+            self.assertEqual(rule["to"], [{"podSelector":{"matchLabels":{
+                "waf-hop-role":role, "waf-hop-learning":"edge"}}}])
+        for flag in ("offline.enabled=false", "localLearning.tenant=", "localLearning.storageIPv4=8.8.8.8",
+                     "localLearning.storageIPv4=10.0.0.44", "localLearning.clientSecret=app-tls",
+                     "localLearning.enabled=false", "localLearning.unknown=true"):
+            render("--set", settings + "," + flag, valid=False)
+
     def test_filesystem_boundary(self):
         for flags in ("offline.enabled=false", "offline.gatewayIPv4=10.0.0.42"):
             pod = render("--set", flags)["Deployment"]["spec"]["template"]["spec"]

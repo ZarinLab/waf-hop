@@ -59,3 +59,11 @@ two references in `values.yaml`, the reviewed pair in
 `chart/waf-hop/files/images.json` and the CI pulls in `.github/workflows/inspection.yml`.
 Run `scripts/scan-runtime.sh` with Helm, PyYAML, jq, Docker and Trivy,
 then repeat the disconnected tests against those digests before release. Keep each chart and its two images together.
+
+## Automated chart release
+
+Increment the stable chart version in a reviewed change. The Main workflow
+on protected main requires both inspection and security checks before
+packaging the same revision. It compares rendered manifests and publishes
+the chart and SHA256SUMS. The pinned runtime image pair is maintained
+separately. An unchanged version skips publication.

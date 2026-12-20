@@ -5,6 +5,10 @@ access, enrollment, shared learning or DNS. Set `offline.enabled=false` only
 for the optional hybrid workflow. Check [upgrade instructions](docs/operations.md#upgrade-to-013)
 before reusing existing values.
 
+These defaults keep learning local to each pod. The optional
+[private learning mode](docs/learning.md) adds two authenticated
+destinations and requires a separate test of the shared store.
+
 ## What happens at 45 days?
 
 The pinned [installer](https://github.com/openappsec/openappsec/blob/c737e255c5f0c520cee99ab6b6df51c5f4e355a2/nodes/orchestration/package/orchestration_package.sh#L1294)

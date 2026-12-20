@@ -228,6 +228,13 @@ spec:
             {{- with .Values.trustBundle }}
             - {name: trust, mountPath: /opt/hop/ca.crt, subPath: ca.crt, readOnly: true}
             {{- end }}
+            {{- if .Values.localLearning.enabled }}
+            - {name: learning-client, mountPath: /opt/learning, readOnly: true}
+            - {name: pod-identity, mountPath: /opt/pod, readOnly: true}
+            {{- range $file := list "peers.json" "relay.py" }}
+            - {name: runtime, mountPath: /opt/hop/{{ $file }}, subPath: {{ $file }}, readOnly: true}
+            {{- end }}
+            {{- end }}
             - {name: policy, mountPath: /ext/appsec/local_policy.yaml, subPath: local_policy.yaml, readOnly: true}
             - {name: ipc, mountPath: /dev/shm{{ if not .Values.offline.enabled }}/check-point{{ end }}}
             - {name: state, mountPath: /state}
@@ -241,6 +248,21 @@ spec:
             - {name: data, mountPath: /etc/cp/data}
             - {name: logs, mountPath: /var/log/nano_agent}
       volumes:
+        {{- if .Values.localLearning.enabled }}
+        - name: learning-client
+          secret:
+            secretName: {{ .Values.localLearning.clientSecret | quote }}
+            defaultMode: 0440
+            items:
+              - {key: ca.crt, path: ca.crt}
+              - {key: tls.crt, path: tls.crt}
+              - {key: tls.key, path: tls.key}
+        - name: pod-identity
+          downwardAPI:
+            items:
+              - path: uid
+                fieldRef: {fieldPath: metadata.uid}
+        {{- end }}
         - name: runtime
           configMap:
             name: {{ include "hop.name" . }}
@@ -248,6 +270,10 @@ spec:
               - {key: nginx.conf, path: nginx.conf}
               - {key: check.py, path: check.py}
               {{- if .Values.offline.enabled }}
+              {{- if .Values.localLearning.enabled }}
+              - {key: peers.json, path: peers.json}
+              - {key: relay.py, path: relay.py}
+              {{- end }}
               - {key: offline.py, path: offline.py}
               - {key: offline.json, path: offline.json}
               {{- end }}

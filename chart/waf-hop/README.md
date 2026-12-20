@@ -18,8 +18,13 @@ Helm merges overrides with the defaults in `values.yaml`. The chart rejects unkn
 | `gateway.port` | `80` | HTTP Service port, 1–65535. The gateway pod’s target port can differ. |
 | `shutdown.endpointRemovalSeconds` | `5` | Wait 1–60 seconds for endpoints to withdraw before sending NGINX SIGQUIT. |
 | `shutdown.workerTimeoutSeconds` | `55` | Allow 1–300 seconds for active NGINX requests to finish after SIGQUIT or a reload. |
-| `learning.merger` | `waf-learning-svc` | Hybrid only. Existing SmartSync Service in the release namespace. Run exactly one merger against a store. |
-| `learning.storage` | `waf-shared-storage-svc` | Hybrid only. Existing Shared Files Service in the release namespace, backed by durable storage. |
+| `localLearning.enabled` | `false` | Enable [private learning](../../docs/learning.md) only with offline inspection. |
+| `localLearning.mergerIPv4` | `""` | Dedicated private SmartSync Service IP. |
+| `localLearning.storageIPv4` | `""` | Dedicated private Shared Files Service IP. |
+| `localLearning.clientSecret` | `""` | Separate client identity for the learning peers. |
+| `localLearning.tenant` | `""` | Stable learning namespace UUID. Preserve it when restoring. |
+| `learning.merger` | `waf-learning-svc` | Hybrid or local learning. Existing SmartSync Service in the release namespace. Run exactly one merger against a store. |
+| `learning.storage` | `waf-shared-storage-svc` | Hybrid or local learning. Existing Shared Files Service in the release namespace, backed by durable storage. |
 | `offline.enabled` | `true` | Set to `false` for hybrid mode. By default use the local data plane without registration, shared learning or image pulls. Preload the exact reviewed digests. |
 | `offline.gatewayIPv4` | `""` | Required in offline mode. Use the private RFC 1918 Service IP instead of DNS. |
 | `offline.gatewayTargetPort` | `80` | Gateway pod port allowed by the offline egress policy. Label the gateway pods with `waf-hop-backend` set to the release name. |

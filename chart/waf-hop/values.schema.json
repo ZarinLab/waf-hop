@@ -8,7 +8,8 @@
     "learning",
     "images",
     "offline",
-    "shutdown"
+    "shutdown",
+    "localLearning"
   ],
   "properties": {
     "host": {
@@ -151,6 +152,68 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 300
+        }
+      }
+    },
+    "localLearning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "mergerIPv4",
+        "storageIPv4",
+        "tenant",
+        "clientSecret"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "mergerIPv4": {
+          "type": "string",
+          "oneOf": [
+            {
+              "enum": [
+                ""
+              ]
+            },
+            {
+              "format": "ipv4",
+              "pattern": "^(10\\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|172\\.(1[6-9]|2[0-9]|3[01])|192\\.168)(\\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){2}$"
+            }
+          ]
+        },
+        "storageIPv4": {
+          "type": "string",
+          "oneOf": [
+            {
+              "enum": [
+                ""
+              ]
+            },
+            {
+              "format": "ipv4",
+              "pattern": "^(10\\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|172\\.(1[6-9]|2[0-9]|3[01])|192\\.168)(\\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){2}$"
+            }
+          ]
+        },
+        "tenant": {
+          "type": "string",
+          "pattern": "^([a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12})?$"
+        },
+        "clientSecret": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 63,
+              "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+            },
+            {
+              "enum": [
+                ""
+              ]
+            }
+          ]
         }
       }
     }

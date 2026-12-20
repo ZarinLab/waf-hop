@@ -1,3 +1,11 @@
+{{- $l := .Values.localLearning -}}
+{{- if $l.enabled -}}
+  {{- if or (not .Values.offline.enabled) (not $l.tenant) (not $l.clientSecret) (not $l.mergerIPv4) (not $l.storageIPv4) (eq $l.clientSecret .Values.tlsSecret) (eq .Values.learning.merger .Values.learning.storage) (ne (len (uniq (list $l.mergerIPv4 $l.storageIPv4 .Values.offline.gatewayIPv4))) 3) -}}
+    {{- fail "localLearning requires offline mode, tenant UUID, dedicated clientSecret and distinct gateway and peer services" -}}
+  {{- end -}}
+{{- else if or $l.tenant $l.clientSecret $l.storageIPv4 $l.mergerIPv4 -}}
+  {{- fail "localLearning settings require explicit enablement" -}}
+{{- end -}}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -6,6 +14,12 @@ metadata:
   labels:
     {{- include "hop.labels" . | nindent 4 }}
 data:
+  {{- if $l.enabled }}
+  peers.json: |
+    {{- dict "tenant" $l.tenant "merger" (list $l.mergerIPv4 (printf "%s.%s.svc" .Values.learning.merger .Release.Namespace)) "storage" (list $l.storageIPv4 (printf "%s.%s.svc" .Values.learning.storage .Release.Namespace)) | toJson | nindent 4 }}
+  relay.py: |
+    {{- .Files.Get "files/relay.py" | nindent 4 }}
+  {{- end }}
   nginx.conf: |
     {{- tpl (.Files.Get "files/nginx.conf") . | nindent 4 }}
   gate.js: |
