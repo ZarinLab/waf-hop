@@ -26,11 +26,11 @@ Review the image advisories and [admission limits](docs/operations.md#what-readi
 1. Stage the chart and both Linux amd64 images from
    [values.yaml](chart/waf-hop/values.yaml) on every eligible node.
    Use an approved offline transfer and verify the digests in the container
-   runtime. The chart sets both pull policies to `Never`. Mirror names may
+   runtime. By default the chart sets both pull policies to `Never`. Mirror names may
    change only if the digests match.
 2. Follow the [TLS, ingress and gateway prerequisites](docs/getting-started.md#what-you-need-for-a-lab).
    Use an existing private HTTP Service with a stable RFC 1918 IPv4 address.
-   Label only its gateway pods `waf-hop-backend=edge` for release `edge`.
+   For manual installs using the default selector, label only its gateway pods `waf-hop-backend=edge` for release `edge`.
    Set `gateway.namespace` to their namespace. Set `gateway.port` to the
    Service port and `offline.gatewayTargetPort` to the destination pod port.
    Recheck the IP after Service recreation.
@@ -154,3 +154,19 @@ For recovery, withdraw traffic and restore the last verified offline
 chart, image digests, gateway configuration and TLS inputs together.
 Requalify fresh pods before routing traffic. Reverting to hybrid mode
 reintroduces external dependencies.
+
+## Test your own model
+
+Use an isolated operator workstation with the pinned images already staged.
+Only use trusted files. Keep the model outside your checkout and CI.
+
+```sh
+python3 -B tests/cold_start.py --model /secure/open-appsec-advanced-model.tgz
+```
+
+This exercises the offline data plane, TLS admission, Allow and Prevent
+controls, and loss of the installed model. The test creates a temporary
+compressed copy and mounts it only in the agent. It does not evaluate
+detection quality. The public CI import test uses the bundled basic
+model. Its disposable Kubernetes lab checks the packaged installer and
+the request path. Test your network plugin and isolation separately.

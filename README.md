@@ -1,17 +1,18 @@
 # WAF Hop
 
-WAF Hop is a Helm chart that runs the **open-appsec** web application firewall in front of your Kubernetes **Ingress controller** or **Gateway API** implementation. NGINX terminates TLS and forwards allowed requests to your existing private HTTP Service. Your routes stay in place.
+Run the **open-appsec** web application firewall on your own Kubernetes cluster, in front of an **Ingress controller** or **Gateway API** implementation. NGINX terminates HTTPS and forwards inspected traffic to your private HTTP Service.
 
-`Client → HTTPS → WAF Hop → HTTP → private controller or gateway → application`
+## Install on premises
 
-**Offline by default.** Inspection uses a bundled local policy. Preload both images and set `offline.gatewayIPv4` to your private Service IP. Optionally [share and back up learning](docs/learning.md) without cloud registration. Enable hybrid mode with `offline.enabled=false`.
+The basic model and a local prevention policy are included. To use your own advanced model, add `--model /secure/open-appsec-advanced-model.tgz`. Both paths run offline.
 
-**Preview locally.** Render the chart from the repository root without a cluster. The [example](examples/values.yaml) uses a placeholder IP and is for review only.
+Download the [release](https://github.com/ZarinLab/waf-hop/releases/latest) installer and chart together. [Verify the files and prerequisites](docs/getting-started.md#install-on-premises), then preview a release with your own values.
+
 ```sh
-helm template edge chart/waf-hop --namespace inspection -f examples/values.yaml
+python3 install.py --context lab --namespace inspection \
+  --host app.example.org --tls-secret app-tls --gateway ingress/private-http
 ```
 
-> [!IMPORTANT]
-> Review [security checks and residual risks](SECURITY.md#runtime-checks) and [sampled readiness limits](docs/operations.md#what-readiness-measures). Verify isolation and policy enforcement in a disposable lab before routing traffic.
+Add `--apply` to deploy two replicas. Preload the pinned images or add `--pull-images` to allow the nodes to fetch them. The installer discovers the gateway IP, selector and target port. Test the private endpoint before switching traffic.
 
-[Latest release](https://github.com/ZarinLab/waf-hop/releases/latest) · [Get started](docs/getting-started.md) · [Documentation](docs/README.md) · [Upgrade](docs/operations.md#upgrade-from-010-alpha1) · [Contribute](CONTRIBUTING.md)
+[Installation](docs/getting-started.md) · [Offline operation](OFFLINE.md) · [Shared learning and backup](docs/learning.md) · [Security](SECURITY.md) · [Chart reference](chart/waf-hop/README.md) · [Contributing](CONTRIBUTING.md)

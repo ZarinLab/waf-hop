@@ -5,9 +5,13 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/rendered"
 helm template edge chart/waf-hop --namespace inspection -f examples/values.yaml > "$work/rendered/offline.yaml"
 helm template edge chart/waf-hop --namespace inspection --set offline.enabled=false > "$work/rendered/hybrid.yaml"
+helm template edge chart/waf-hop --namespace inspection -f examples/values.yaml \
+    --set offline.modelSecret=private-model,offline.pullImages=true,offline.backendLabels.app=gateway \
+    --set-string offline.modelSHA256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
+    > "$work/rendered/install.yaml"
 python3 scripts/check-images.py "$work/rendered" "$work/trust" > "$work/images"
 trivy config --skip-check-update --config-data "$work/trust" --format json -o "$work/manifests.json" "$work/rendered"
-jq -e '([.Results[].Target] | sort) == ["hybrid.yaml","offline.yaml"]' "$work/manifests.json"
+jq -e '([.Results[].Target] | sort) == ["hybrid.yaml","install.yaml","offline.yaml"]' "$work/manifests.json"
 jq -c '.Results[] | .Target as $file | .Misconfigurations[]? | {file:$file,ID,Severity,Message}' "$work/manifests.json"
 jq -c '.Results[] | {Target,MisconfSummary}' "$work/manifests.json"
 test "$(wc -l < "$work/images")" -eq 2

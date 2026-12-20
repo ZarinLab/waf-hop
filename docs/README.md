@@ -24,7 +24,7 @@ flowchart LR
     Service -->|"TLS · 8443"| Proxy
     Proxy -->|"HTTP"| Gateway["Ingress controller or Gateway API data plane"]
     Gateway --> App["Application"]
-    Agent <-->|"Hybrid only"| State["SmartSync + Shared Files"]
+    Agent <-->|"Optional local sharing or hybrid"| State["SmartSync + Shared Files"]
 ```
 
 The extra hop adds latency and a second trust boundary. The proxy needs the original client address, the gateway must reject requests that bypass inspection, and the downstream HTTP connection must stay on a trusted network. TLS passthrough and downstream mutual TLS are unsupported.
@@ -36,9 +36,9 @@ The proxy pairs NGINX with its matching open-appsec attachment. This lets you up
 | Dependency | Offline (default) | Hybrid (opt-in) |
 | --- | --- | --- |
 | Gateway address | Private IPv4 address | Kubernetes Service DNS |
-| Agent startup | Bundled policy, preloaded images | Check registration and model access |
-| Shared learning | Disabled | Private SmartSync and Shared Files Services |
-| Network access | Chart limits egress to selected gateway pods | Supply your own policy for DNS, gateway, learning and approved external services |
+| Agent startup | Bundled policy, basic or supplied model | Check registration and model access |
+| Shared learning | [Optional authenticated peers](learning.md) | Private SmartSync and Shared Files Services |
+| Network access | Chart limits egress to selected gateway pods and configured learning peers | Supply your own policy for DNS, gateway, learning and approved external services |
 
 Offline operation still requires local certificate rotation and reviewed updates. Hybrid mode can contact external services even when upgrades are disabled. Both modes need independent ingress controls and network isolation.
 

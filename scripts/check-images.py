@@ -32,7 +32,7 @@ def verify(documents, pins):
 if __name__ == "__main__":
     rendered, output = map(Path, sys.argv[1:])
     reviewed = json.loads(PINS.read_text())
-    for mode in ("offline", "hybrid"):
+    for mode in ("offline", "hybrid", "install"):
         verify(yaml.safe_load_all((rendered / f"{mode}.yaml").read_text()), reviewed)
     # KSV-0125 only checks registry suffixes. Trust this host for this scan
     # after matching each complete reference, including role and digest.

@@ -108,7 +108,11 @@
       "required": [
         "enabled",
         "gatewayIPv4",
-        "gatewayTargetPort"
+        "gatewayTargetPort",
+        "pullImages",
+        "backendLabels",
+        "modelSecret",
+        "modelSHA256"
       ],
       "properties": {
         "enabled": {
@@ -132,6 +136,40 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 65535
+        },
+        "pullImages": {
+          "type": "boolean"
+        },
+        "backendLabels": {
+          "type": "object",
+          "maxProperties": 64,
+          "propertyNames": {
+            "type": "string",
+            "maxLength": 317,
+            "pattern": "^([a-z0-9][-a-z0-9.]{0,252}/)?[a-zA-Z0-9]([-a-zA-Z0-9._]{0,61}[a-zA-Z0-9])?$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9]([-a-zA-Z0-9._]{0,61}[a-zA-Z0-9])?$"
+          }
+        },
+        "modelSecret": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 63,
+              "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+            },
+            {
+              "enum": [
+                ""
+              ]
+            }
+          ]
+        },
+        "modelSHA256": {
+          "type": "string",
+          "pattern": "^([a-f0-9]{64})?$"
         }
       }
     },

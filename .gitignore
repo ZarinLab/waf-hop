@@ -3,3 +3,5 @@ __pycache__/
 *.py[cod]
 *.tgz
 .DS_Store
+waap.data
+waap.data.gz

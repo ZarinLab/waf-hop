@@ -13,7 +13,7 @@ jobs:
   verify:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,8 +52,17 @@ jobs:
       - name: Check disconnected cold start, renewals and policy loss
         run: python3 -B tests/cold_start.py
 
-      - name: Exercise the local learning adapter with isolated mTLS endpoints
-        run: python3 -B tests/cold_start.py --mode local
+      - name: Exercise a supplied model and isolated mTLS learning endpoints
+        run: |
+          set -euo pipefail
+          # Exercise the import path with the public basic model only.
+          agent=$(jq -r .agent chart/waf-hop/files/images.json)
+          docker run --rm --pull=never --network none --read-only --cap-drop ALL \
+            --entrypoint cat "$agent" /opt/seed/offline/waap/waap.data > "$RUNNER_TEMP/waap.data"
+          python3 -B tests/cold_start.py --mode local --model "$RUNNER_TEMP/waap.data"
 
       - name: Check disconnected operation across day 45 and beyond
         run: python3 -B tests/cold_start.py --mode clock
+
+      - name: Install the release on a disposable Kubernetes cluster
+        run: scripts/check-install.sh

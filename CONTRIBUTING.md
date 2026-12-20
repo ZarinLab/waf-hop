@@ -20,7 +20,7 @@ With PyYAML installed for `python3`, use `./scripts/check.sh` directly. The scri
 
 For changes to disconnected operation, also run the [isolated cold-start test](OFFLINE.md#run-the-cold-start-test) with preloaded images.
 
-The [inspection workflow](.github/workflows/inspection.yml) runs for same-repository pull requests targeting main, pushes to main and manual dispatches. Each run uses a disposable GitHub-hosted Linux machine with read-only repository access. It stages pinned inputs, checks the packaged chart, then runs both isolated tests. Fork pull requests require a maintainer to review and bring the changes onto a trusted branch before these jobs run.
+The [inspection workflow](.github/workflows/inspection.yml) runs for same-repository pull requests targeting main, pushes to main and manual dispatches. Each run uses a disposable GitHub-hosted Linux machine with read-only repository access. It stages pinned inputs, checks the packaged chart, runs isolated cold starts and installs the release in a disposable Kubernetes cluster. Fork pull requests require a maintainer to review and bring the changes onto a trusted branch before these jobs run.
 
 ## Prepare a pull request
 

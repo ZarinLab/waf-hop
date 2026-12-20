@@ -2,6 +2,39 @@
 
 [Architecture and modes](README.md) · [Chart reference](../chart/waf-hop/README.md) · [Offline guide](../OFFLINE.md)
 
+## Install on premises
+
+Use the installer for a **new offline release** on Kubernetes 1.27 or later. It requires Python 3.10+, Helm 3 or 4 and kubectl. The installer runs on the operator workstation. It never downloads a model or requests a portal token.
+
+Before starting, prepare the [lab prerequisites](#what-you-need-for-a-lab). In particular, have two eligible Linux amd64 nodes, a dedicated namespace, a matching TLS Secret, enforced network isolation and a working HTTP route behind a private ClusterIP Service. Restrict ingress at the gateway and backend. Review the [security guidance](../SECURITY.md#before-deployment). The bundled policy can block real requests.
+
+1. Get `install.py`, `waf-hop-0.2.0.tgz` and `SHA256SUMS` from the [same release](https://github.com/ZarinLab/waf-hop/releases/latest). Put only these files in a fresh directory. Verify the release source and run `sha256sum -c SHA256SUMS` there. On macOS use `shasum -a 256 -c SHA256SUMS`. From a reviewed source checkout, use `python3 tools/install.py` instead.
+2. Preload both pinned images on each eligible node for a [disconnected installation](../OFFLINE.md#prepare-a-disconnected-lab). On connected nodes, add `--pull-images` to allow kubelet to fetch missing images from GHCR. This leaves pod egress unchanged.
+3. Replace the example values below. Set `--gateway` to the **namespace/Service** for the controller or gateway data plane. Use `--port` for its HTTP Service port (default 80) and `--ca` for a private CA ConfigMap. Omit `--apply` for a read-only preview.
+
+```sh
+python3 install.py --context lab --namespace inspection \
+  --host app.example.org --tls-secret app-tls \
+  --gateway ingress/private-http --port 80 --apply
+```
+
+The installer reads the Service and its EndpointSlices. It requires ready IPv4 pod endpoints on one target port. It copies the Service selector into the egress rule without changing gateway labels. Confirm those labels select only the intended gateway. Repeat discovery if the Service or its selector changes. You need read access to these objects and permission to install the chart in the target namespace.
+
+Helm waits for readiness and requests rollback on installation failure. The installer also waits for the Deployment rollout. If that last check fails, inspect `helm status edge` and the pods in the chosen context and namespace. A successful install creates a **private** Service. Test the existing route from a permitted client, including an expected block and an allowed request, before directing clients to it. Follow the [lab checklist](operations.md#lab-acceptance-checklist). The installer leaves public listeners, DNS, certificates and your existing traffic path untouched.
+
+### Choose a model
+
+- **Basic** is included in the pinned agent image. No upload or account is needed.
+- **Advanced** is supplied by the operator. Obtain the [vendor model](https://docs.openappsec.io/getting-started/using-the-advanced-machine-learning-model) under the applicable terms and verify its origin before use. Add `--model /secure/open-appsec-advanced-model.tgz` or `--model /secure/waap.data` to the same command. Never commit this file. Use a trusted workstation and cluster with Secret encryption, restricted RBAC and redacted audit logs.
+
+The installer reads a single root `waap.data`, checks its structure and creates an immutable, agent-only Kubernetes Secret. It accepts at most 32 MiB expanded and 1 MiB after gzip compression of the model. Helm receives only its name and the SHA-256 of the uncompressed bytes. This pin detects changes. Verify publisher identity separately. A missing or mismatched model prevents readiness. The installer cannot verify entitlements or model accuracy.
+
+For rotation, create a new Secret with `waap.data.gz` and change **both** [model values](../chart/waf-hop/README.md#values) in a reviewed Helm upgrade. Retain the prior Secret through the rollback period. Helm never deletes installer-created model Secrets, including on a failed install. Remove them separately after verifying no deployment or rollback version needs them. There is no automatic subscription refresh.
+
+### Optional services
+
+[Internal shared learning, backup and recovery](learning.md) require separate private services and storage. The first install works without them. Hybrid mode is a separate Helm option that may contact the vendor.
+
 ## Preview the chart
 
 From the repository root, use Helm to check and render an offline release. You can do this without Kubernetes credentials, container images or a network connection.
@@ -26,7 +59,7 @@ Look for five resources named `hop-edge` in `inspection`. The Service sends TCP 
 | Learning service names in hybrid mode | Private SmartSync and Shared Files Services, durable storage and tested backups |
 | HTTP forwarding to one private Service | Ingress controller or Gateway API data plane, application routes and backends |
 
-The chart does not create public listeners, DNS records, certificate issuers, model assets, portal credentials or application routes. The [Envoy Gateway example](../examples/envoy-gateway.yaml) is a separate reference manifest. Its structure is checked locally. Live gateway compatibility and support for other controllers remain unverified.
+The chart does not create public listeners, DNS records, certificate issuers, advanced model downloads, portal credentials or application routes. The [Envoy Gateway example](../examples/envoy-gateway.yaml) is a separate reference manifest. Its structure is checked locally. Live gateway compatibility and support for other controllers remain unverified.
 
 ## Configure the private route
 

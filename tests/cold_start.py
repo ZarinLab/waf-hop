@@ -1,5 +1,7 @@
 """Exercise the rendered offline pod with only loopback and preloaded images."""
 import argparse
+import base64
+import runpy
 import json
 from pathlib import Path
 import subprocess
@@ -71,12 +73,21 @@ def check_readonly_ipc(nginx, prefix, group):
     print("Unwritable shared memory rejected before NGINX startup", flush=True)
 
 
-def run(root, prefix, mode, library):
+def run(root, prefix, mode, library, model):
     flags = "offline.gatewayIPv4=10.0.0.42,trustBundle=local-ca"
     if mode == "local":
         flags += (",localLearning.enabled=true,localLearning.clientSecret=learning-client,"
                   "localLearning.storageIPv4=10.0.0.43,localLearning.mergerIPv4=10.0.0.44,"
                   "localLearning.tenant=" + str(uuid.uuid4()))
+    if model:
+        installer = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/install.py"))
+        digest, encoded = installer["model_data"](model)
+        flags += ",offline.modelSecret=private-model,offline.modelSHA256=" + digest
+        directory = root / "model"
+        directory.mkdir()
+        # Accessible only inside the private temp directory and read-only agent mount.
+        (directory / "waap.data.gz").write_bytes(base64.b64decode(encoded))
+        (directory / "waap.data.gz").chmod(0o444)
     docs = render("--set", flags)
     pod = docs["Deployment"]["spec"]["template"]["spec"]
     nginx, agent = pod["containers"]
@@ -201,7 +212,8 @@ def run(root, prefix, mode, library):
             name = prefix + "-" + role
             if docker("inspect", "--format", "{{.State.Running}}", name) != "true":
                 # These containers only handle synthetic test data.
-                docker("logs", "--tail", "10", name, ok=False)
+                if not model:
+                    docker("logs", "--tail", "10", name, ok=False)
                 raise RuntimeError(f"{role} exited during startup")
         return docker("exec", prefix + "-nginx", "test", "-f", "/run/nginx.pid", ok=False) == 0
 
@@ -257,8 +269,9 @@ for auth, code in [('', 401), ('Bearer ' + token, 200)]:
         for _ in range(3):
             time.sleep(20)
             require(probe(agent) and probe(nginx), "renewal failed")
-    docker("exec", prefix + "-agent", "sh", "-ec", "echo '{}' > /etc/cp/conf/waap/waap.policy")
-    require(not probe(agent) and not probe(nginx) and status() == "503", "policy loss did not close admission")
+    target = "waap.data" if model else "waap.policy"
+    docker("exec", prefix + "-agent", "sh", "-ec", "echo '{}' > /etc/cp/conf/waap/" + target)
+    require(not probe(agent) and not probe(nginx) and status() == "503", f"{target} loss did not close admission")
     docker("exec", net, "touch", "/tmp/finish")
     require(docker("wait", net) == "0", "network observer failed")
     stats = json.loads(docker("logs", net))
@@ -272,6 +285,7 @@ for auth, code in [('', 401), ('Bearer ' + token, 200)]:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=("cold", "clock", "local"), default="cold")
+    parser.add_argument("--model", type=Path, help="Test a trusted local model in isolation")
     parser.add_argument("--clock-library", type=Path, help="Cross-compiled tests/clock.c for Linux amd64")
     options = parser.parse_args()
     if options.clock_library and options.mode != "clock":
@@ -281,7 +295,7 @@ if __name__ == "__main__":
         try:
             for name in ("ipc", "state", "tls"):
                 docker("volume", "create", prefix + "-" + name)
-            run(Path(tmp).resolve(), prefix, options.mode, options.clock_library)
+            run(Path(tmp).resolve(), prefix, options.mode, options.clock_library, options.model)
         finally:
             docker("rm", "-f", *(prefix + "-" + n for n in ("nginx", "agent", "peers", "net")), ok=False)
             docker("volume", "rm", prefix + "-ipc", prefix + "-state", prefix + "-tls", ok=False)

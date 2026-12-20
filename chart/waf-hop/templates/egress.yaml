@@ -19,7 +19,11 @@ spec:
               kubernetes.io/metadata.name: {{ .Values.gateway.namespace | quote }}
           podSelector:
             matchLabels:
+              {{- with .Values.offline.backendLabels }}
+              {{- toJson . | nindent 14 }}
+              {{- else }}
               waf-hop-backend: {{ .Release.Name | quote }}
+              {{- end }}
       ports:
         - protocol: TCP
           port: {{ .Values.offline.gatewayTargetPort | int }}

@@ -34,3 +34,10 @@ offline:
   enabled: true
   gatewayIPv4: ""
   gatewayTargetPort: 80
+  # The installer copies the private Service's exact selector. Empty uses the release label.
+  backendLabels: {}
+  # Allow the node to fetch the pinned images on a connected first install.
+  pullImages: false
+  # Optional dedicated Secret with waap.data.gz and the SHA-256 of uncompressed waap.data.
+  modelSecret: ""
+  modelSHA256: ""
