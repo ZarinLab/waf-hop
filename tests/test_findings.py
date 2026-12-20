@@ -10,7 +10,7 @@ class Findings(unittest.TestCase):
     def setUp(self):
         self.config = {"Results": [
             {"Target": mode + ".yaml", "Type": "kubernetes", "MisconfSummary": {"Successes": 1, "Failures": 0}}
-            for mode in ("offline", "hybrid")
+            for mode in ("offline", "hybrid", "install")
         ]}
         self.agent = {"Results": [{"Type": "alpine"}, {"Type": "gobinary", "Target": "etc/cp/bin/yq"}]}
         self.nginx = {"Results": [{"Type": "alpine"}]}

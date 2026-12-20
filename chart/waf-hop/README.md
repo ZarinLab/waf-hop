@@ -25,13 +25,17 @@ Helm merges overrides with the defaults in `values.yaml`. The chart rejects unkn
 | `localLearning.tenant` | `""` | Stable learning namespace UUID. Preserve it when restoring. |
 | `learning.merger` | `waf-learning-svc` | Hybrid or local learning. Existing SmartSync Service in the release namespace. Run exactly one merger against a store. |
 | `learning.storage` | `waf-shared-storage-svc` | Hybrid or local learning. Existing Shared Files Service in the release namespace, backed by durable storage. |
+| `offline.backendLabels` | `{}` | Exact private Service selector copied by the installer. Empty uses the release label. |
+| `offline.pullImages` | `false` | Allow the kubelet to fetch missing pinned images. Leave off for air-gapped nodes. |
+| `offline.modelSecret` | empty | Dedicated Secret with a gzip-compressed model at `waap.data.gz`. Omit for the bundled basic model. |
+| `offline.modelSHA256` | empty | Lowercase SHA-256 of the **uncompressed** model. Required with a Secret. |
 | `offline.enabled` | `true` | Set to `false` for hybrid mode. By default use the local data plane without registration, shared learning or image pulls. Preload the exact reviewed digests. |
 | `offline.gatewayIPv4` | `""` | Required in offline mode. Use the private RFC 1918 Service IP instead of DNS. |
-| `offline.gatewayTargetPort` | `80` | Gateway pod port allowed by the offline egress policy. Label the gateway pods with `waf-hop-backend` set to the release name. |
+| `offline.gatewayTargetPort` | `80` | Gateway pod port allowed by the offline egress policy. When backendLabels is empty, label the gateway pods with `waf-hop-backend` set to the release name. |
 | `images.agent` | Digest in `values.yaml` | Agent image with the expected entry point, control utility, Python runtime and event format. |
 | `images.nginx` | Digest in `values.yaml` | NGINX image containing the matching attachment, JavaScript module, shell and curl. |
 
-Use the paired WAF Hop runtime images. The agent requires a preinstalled engine with configuration under `/opt/seed`. Hybrid mode requires the exact repositories and digests in `files/images.json`. Offline mode also accepts preloaded mirrors with those same digests and never pulls images. A digest pins the bytes. It does not attest to their origin or security. Review provenance, advisories and interoperability before using either image.
+Use the paired WAF Hop runtime images. The agent requires a preinstalled engine with configuration under `/opt/seed`. Hybrid mode requires the exact repositories and digests in `files/images.json`. Offline mode also accepts preloaded mirrors with those same digests and defaults to preloaded images. A digest pins the bytes. It does not attest to their origin or security. Review provenance, advisories and interoperability before using either image.
 
 ## Fixed settings
 

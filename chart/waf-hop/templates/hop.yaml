@@ -1,3 +1,13 @@
+{{- $o := .Values.offline -}}
+{{- if and (not $o.enabled) (or $o.pullImages $o.backendLabels $o.modelSecret $o.modelSHA256) -}}
+  {{- fail "offline installation settings cannot be used in hybrid mode" -}}
+{{- end -}}
+{{- if ne (empty $o.modelSecret) (empty $o.modelSHA256) -}}
+  {{- fail "offline.modelSecret and offline.modelSHA256 must be set together" -}}
+{{- end -}}
+{{- if and $o.modelSecret (or (eq $o.modelSecret .Values.tlsSecret) (eq $o.modelSecret .Values.localLearning.clientSecret)) -}}
+  {{- fail "use a dedicated Secret for the model" -}}
+{{- end -}}
 {{- $withdraw := int .Values.shutdown.endpointRemovalSeconds -}}
 {{- $agentWait := add $withdraw (int .Values.shutdown.workerTimeoutSeconds) 20 -}}
 {{- $grace := add $agentWait 10 -}}
@@ -88,7 +98,7 @@ spec:
         - name: nginx
           image: {{ .Values.images.nginx | quote }}
           {{- if .Values.offline.enabled }}
-          imagePullPolicy: Never
+          imagePullPolicy: {{ ternary "IfNotPresent" "Never" $o.pullImages }}
           {{- end }}
           command: ["/bin/sh", "-ec"]
           args:
@@ -162,7 +172,7 @@ spec:
         - name: agent
           image: {{ .Values.images.agent | quote }}
           {{- if .Values.offline.enabled }}
-          imagePullPolicy: Never
+          imagePullPolicy: {{ ternary "IfNotPresent" "Never" $o.pullImages }}
           {{- end }}
           command: ["/bin/sh", "-ec"]
           args:
@@ -197,6 +207,9 @@ spec:
           env:
             {{- if .Values.offline.enabled }}
             - {name: HOP_OFFLINE, value: "true"}
+            {{- if $o.modelSecret }}
+            - {name: HOP_MODEL_SHA256, value: {{ $o.modelSHA256 | quote }}}
+            {{- end }}
             {{- else }}
             - {name: registered_server, value: NGINX}
             - {name: autoPolicyLoad, value: "true"}
@@ -219,6 +232,9 @@ spec:
             requests: {cpu: 250m, memory: 2Gi}
             limits: {cpu: "2", memory: 4Gi}
           volumeMounts:
+            {{- if $o.modelSecret }}
+            - {name: model, mountPath: /opt/model, readOnly: true}
+            {{- end }}
             - {name: runtime, mountPath: /opt/hop/check.py, subPath: check.py, readOnly: true}
             {{- if .Values.offline.enabled }}
             {{- range $file := list "offline.py" "offline.json" }}
@@ -248,6 +264,13 @@ spec:
             - {name: data, mountPath: /etc/cp/data}
             - {name: logs, mountPath: /var/log/nano_agent}
       volumes:
+        {{- if $o.modelSecret }}
+        - name: model
+          secret:
+            secretName: {{ $o.modelSecret | quote }}
+            defaultMode: 0440
+            items: [{key: waap.data.gz, path: waap.data.gz}]
+        {{- end }}
         {{- if .Values.localLearning.enabled }}
         - name: learning-client
           secret:

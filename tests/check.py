@@ -310,10 +310,18 @@ class Chart(unittest.TestCase):
             return d["Deployment"]["spec"]["template"]["metadata"]["annotations"]["checksum/config"]
         self.assertNotEqual(checksum(doc), checksum(render("--set", "offline.gatewayIPv4=10.0.0.43")))
 
+    def test_model_contract(self):
+        for option in ("offline.modelSecret=only-name", "offline.modelSHA256=" + "a" * 64,
+                       "offline.modelSecret=app-tls,offline.modelSHA256=" + "a" * 64,
+                       "offline.modelSecret=model,offline.modelSHA256=bad",
+                       "offline.enabled=false,offline.pullImages=true",
+                       "offline.enabled=false,offline.modelSecret=model,offline.modelSHA256=" + "b" * 64):
+            render("--set", "offline.gatewayIPv4=10.0.0.42," + option, valid=False)
+
     def test_values_reference(self):
         def keys(mapping, prefix=""):
             for key, value in mapping.items():
-                if isinstance(value, dict):
+                if isinstance(value, dict) and value:
                     yield from keys(value, prefix + key + ".")
                 else:
                     yield prefix + key

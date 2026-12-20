@@ -6,14 +6,14 @@ import sys
 
 def check(manifests, agent, nginx):
     configs = manifests["Results"]
-    if sorted(r["Target"] for r in configs) != ["hybrid.yaml", "offline.yaml"]:
-        raise ValueError("expected both rendered modes")
+    if sorted(r["Target"] for r in configs) != ["hybrid.yaml", "install.yaml", "offline.yaml"]:
+        raise ValueError("expected all three rendered configurations")
     failures = 0
     for result in configs:
         if result["Type"] != "kubernetes" or not result.get("MisconfSummary", {}).get("Successes"):
             raise ValueError("missing Kubernetes checks")
         failures += max(result["MisconfSummary"]["Failures"], len(result.get("Misconfigurations", [])))
-    print(f"Kubernetes findings across both modes: {failures}")
+    print(f"Kubernetes findings across all rendered configurations: {failures}")
     for report in (agent, nginx):
         if not any(r["Type"] == "alpine" for r in report["Results"]):
             raise ValueError("missing Alpine scan")

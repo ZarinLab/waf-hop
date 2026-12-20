@@ -10,7 +10,7 @@ set -euo pipefail
 out=$(mktemp -d)
 ./scripts/check.sh
 ./scripts/check-package.sh "$out"
-helm template edge "$out/waf-hop-0.1.3.tgz" \
+helm template edge "$out/waf-hop-0.2.0.tgz" \
   --namespace inspection -f examples/values.yaml > "$out/example.yaml"
 printf 'Chart and example in %s\n' "$out"
 ```
@@ -65,5 +65,5 @@ then repeat the disconnected tests against those digests before release. Keep ea
 Increment the stable chart version in a reviewed change. The Main workflow
 on protected main requires both inspection and security checks before
 packaging the same revision. It compares rendered manifests and publishes
-the chart and SHA256SUMS. The pinned runtime image pair is maintained
+the chart, install.py and SHA256SUMS. The pinned runtime image pair is maintained
 separately. An unchanged version skips publication.

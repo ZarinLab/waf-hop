@@ -1,4 +1,5 @@
 """Configure the preinstalled engine and run its data plane only."""
+import gzip
 import hashlib
 import json
 import os
@@ -23,6 +24,31 @@ DETAILS = {
 
 
 PEERS = Path("/opt/hop/peers.json")
+MODEL = CONF / "waap/waap.data"
+SUPPLIED = Path("/opt/model/waap.data.gz")
+BASIC_SHA = "fa59e952a0559376ba3b5a90211881a4b0bfd15f47dbb30101587c8365064e87"
+MODEL_LIMIT = 32 * 1024 * 1024
+
+
+def model_valid():
+    expected = os.environ.get("HOP_MODEL_SHA256", BASIC_SHA)
+    return MODEL.stat().st_size <= MODEL_LIMIT and hashlib.sha256(MODEL.read_bytes()).hexdigest() == expected
+
+
+def prepare_model():
+    # The seed has just been recopied, including on a container restart.
+    if "HOP_MODEL_SHA256" in os.environ:
+        with gzip.open(SUPPLIED, "rb") as stream:
+            raw = stream.read(MODEL_LIMIT + 1)
+        if len(raw) > MODEL_LIMIT or hashlib.sha256(raw).hexdigest() != os.environ["HOP_MODEL_SHA256"]:
+            raise ValueError("model exceeds size limit or does not match the pinned digest")
+        model = json.loads(raw)
+        if not isinstance(model, dict) or not all(isinstance(model.get(k), dict) and model[k]
+                for k in ("waap_signatures", "waap_scores", "waap_kw_type_map")):
+            raise ValueError("invalid model format")
+        MODEL.write_bytes(raw)
+    if not model_valid():
+        raise ValueError("installed model mismatch")
 
 
 def learning(start=False):
@@ -63,6 +89,8 @@ def load_policy():
 
 
 def installed():
+    if not model_valid():
+        return False
     learning()
     policy = load_policy()
     if json.loads((CONF / "agent_details.json").read_bytes()) != DETAILS:
@@ -103,6 +131,7 @@ def configure():
 def main():
     Path("/state/verified").unlink(missing_ok=True)
     policy = load_policy()
+    prepare_model()
     os.environ.clear()
     # Some releases still poll for tuning decisions in offline mode.
     # Keep those optional clients on an unused loopback address.
