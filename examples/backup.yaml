@@ -1,0 +1,13 @@
+# Rendering example only. Use your release's history image digest and your
+# own public age recipient. Keep the decryption identity off the cluster.
+platform:
+  backup:
+    enabled: true
+    image: ghcr.io/zarinlab/waf-hop-history@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    site: east
+    bucket: example-history
+    region: us-east-1
+    endpointHost: objects.example.org
+    endpointIPv4: 10.0.0.70
+    credentialsSecret: history-writer
+    recipient: age1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

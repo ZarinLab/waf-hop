@@ -37,7 +37,7 @@ The proxy pairs NGINX with its matching open-appsec attachment. This lets you up
 | --- | --- | --- |
 | Gateway address | Private IPv4 address | Kubernetes Service DNS |
 | Agent startup | Bundled policy, basic or supplied model | Check registration and model access |
-| Shared learning | [Optional authenticated peers](learning.md) | Private SmartSync and Shared Files Services |
+| Shared learning | [Bundled platform](platform.md) or [external peers](learning.md) | Private SmartSync and Shared Files Services |
 | Network access | Chart limits egress to selected gateway pods and configured learning peers | Supply your own policy for DNS, gateway, learning and approved external services |
 
 Offline operation still requires local certificate rotation and reviewed updates. Hybrid mode can contact external services even when upgrades are disabled. Both modes need independent ingress controls and network isolation.

@@ -68,7 +68,7 @@ def learning(start=False):
         marker = Path("/tmp/relay-ready")
         marker.unlink(missing_ok=True)
         proc = subprocess.Popen(["python3", "-I", "/opt/hop/relay.py"])
-        for _ in range(250):
+        for _ in range(2100):
             if proc.poll() is not None:
                 raise RuntimeError("learning relay exited")
             if marker.is_file():
@@ -132,7 +132,16 @@ def main():
     Path("/state/verified").unlink(missing_ok=True)
     policy = load_policy()
     prepare_model()
+    # Keep only the two service links through relay startup.
+    links = {}
+    if PEERS.is_file():
+        for role in ("merger", "storage"):
+            ip, name = json.loads(PEERS.read_bytes())[role]
+            if not ip:
+                variable = name.split(".")[0].upper().replace("-", "_") + "_SERVICE_HOST"
+                links[variable] = os.environ[variable]
     os.environ.clear()
+    os.environ.update(links)
     # Some releases still poll for tuning decisions in offline mode.
     # Keep those optional clients on an unused loopback address.
     os.environ.update(PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
@@ -140,6 +149,8 @@ def main():
                       LOCAL_TUNING_ENABLED="false", TUNING_HOST="127.0.0.2",
                       SHARED_STORAGE_HOST="127.0.0.2", LEARNING_HOST="127.0.0.2")
     learning(start=True)
+    for key in links:
+        del os.environ[key]
     configure()
     (CONF / "agent_details.json").write_text(json.dumps(DETAILS))
     for name, section in policy.items():

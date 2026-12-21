@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 from urllib.parse import urlsplit
 
 LIMIT = 64 << 20
@@ -167,17 +168,36 @@ def collect(root):
     require(root.is_dir() and not root.is_symlink(), "read-only snapshot directory required")
     files = {}
     total = 0
-    for path in root.rglob("*"):
-        require(not path.is_symlink(), "links are forbidden")
-        rel = path.relative_to(root)
-        if path.is_dir() or not durable(rel.parts) or any(p.startswith("window_") for p in rel.parts):
-            continue
-        data = read(path, MEMBER)
-        total += len(data)
-        require(total <= LIMIT and len(files) < 4096, "snapshot too large")
-        files[rel.as_posix()] = data
+    # os.walk reports permission and I/O errors instead of silently skipping
+    # an unreadable subtree. Do not traverse temporary upload windows.
+    def fail(error):
+        raise error
+
+    for directory, folders, names in os.walk(root, onerror=fail):
+        base = Path(directory)
+        require(not any((base / name).is_symlink() for name in folders), "links are forbidden")
+        folders[:] = [name for name in folders if not name.startswith("window_")]
+        for name in names:
+            path = base / name
+            require(not path.is_symlink(), "links are forbidden")
+            rel = path.relative_to(root)
+            if path.is_dir() or not durable(rel.parts) or any(p.startswith("window_") for p in rel.parts):
+                continue
+            data = read(path, MEMBER)
+            total += len(data)
+            require(total <= LIMIT and len(files) < 4096, "snapshot too large")
+            files[rel.as_posix()] = data
     validate(files)
     return files
+
+
+def stable_capture(root, tenant):
+    """Reject mixed tenants and changes observed between two full reads."""
+    first = collect(root)
+    require(all(name.startswith(tenant + "/") for name in first), "different tenant")
+    time.sleep(5)
+    require(collect(root) == first, "learning changed during backup")
+    return first
 
 
 def pack(files):
@@ -274,6 +294,7 @@ def main():
             sub.add_argument("--recipient", required=True)
         if name == "snapshot":
             sub.add_argument("--from-snapshot", type=Path, required=True)
+            sub.add_argument("--stable-tenant", help="Require a matching tenant and two identical reads")
         elif name != "history":
             sub.add_argument("--at", required=True)
             sub.add_argument("--sha256", required=True)
@@ -293,7 +314,8 @@ def main():
     if a.action == "snapshot":
         stamp = dt.datetime.now(dt.timezone.utc).strftime(STAMP)
         scope(a.site, stamp)
-        files = collect(a.from_snapshot)
+        files = (stable_capture(a.from_snapshot, a.stable_tenant)
+                 if a.stable_tenant else collect(a.from_snapshot))
         pin = save(store, a.site, stamp, a.recipient, files)
         print(stamp, len(files), pin)
         return

@@ -1,0 +1,135 @@
+{{- $b := .Values.backup -}}
+{{- if and .Values.enabled $b.enabled }}
+{{- if not (and $b.site $b.credentialsSecret $b.bucket $b.region $b.endpointHost $b.endpointIPv4 $b.recipient $b.image) }}
+{{- fail "backup requires site, credentialsSecret, bucket, region, endpointHost, endpointIPv4, public recipient and pinned image" }}
+{{- end }}
+{{- $labels := dict "waf-hop-history" .Release.Name }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-backup
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels: {{ $labels | toJson }}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - ipBlock:
+            cidr: {{ $b.endpointIPv4 }}/32
+      ports: [{protocol: TCP, port: 443}]
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-backup
+  namespace: {{ .Release.Namespace }}
+data:
+  config: |
+    [default]
+    s3 =
+        addressing_style = path
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Release.Name }}-backup
+  namespace: {{ .Release.Namespace }}
+spec:
+  schedule: "{{ int $b.minuteUTC }} {{ int $b.hourUTC }} * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 900
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 600
+      template:
+        metadata:
+          labels: {{ $labels | toJson }}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          nodeSelector:
+            kubernetes.io/os: linux
+            kubernetes.io/arch: amd64
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      waf-hop-learning: {{ .Release.Name | quote }}
+                      waf-hop-role: storage
+          securityContext:
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: snapshot
+              image: {{ $b.image | quote }}
+              imagePullPolicy: {{ if hasPrefix "ghcr.io/zarinlab/waf-hop-history@" $b.image }}Never{{ else }}{{ include "platform.pull" . }}{{ end }}
+              securityContext:
+                {{- include "platform.security" 10002 | nindent 16 }}
+              args:
+                - snapshot
+                - --site
+                - {{ $b.site | quote }}
+                - --store
+                - s3://{{ $b.bucket }}
+                - --from-snapshot
+                - /db
+                - --recipient
+                - {{ $b.recipient | quote }}
+                - --stable-tenant
+                - {{ .Values.tenant | quote }}
+              env:
+                - {name: HOME, value: /tmp}
+                - {name: AWS_REGION, value: {{ $b.region | quote }}}
+                - {name: AWS_ENDPOINT_URL_S3, value: "https://{{ $b.endpointHost }}"}
+                - {name: AWS_CONFIG_FILE, value: /settings/config}
+                - {name: AWS_SHARED_CREDENTIALS_FILE, value: /access/credentials}
+                - {name: AWS_EC2_METADATA_DISABLED, value: "true"}
+                {{- if $b.trustBundle }}
+                - {name: AWS_CA_BUNDLE, value: /trust/ca.crt}
+                {{- end }}
+              resources:
+                requests: {cpu: 100m, memory: 128Mi}
+                limits: {cpu: "1", memory: 1Gi}
+              volumeMounts:
+                - {name: data, mountPath: /db, readOnly: true}
+                - {name: access, mountPath: /access, readOnly: true}
+                - {name: settings, mountPath: /settings, readOnly: true}
+                - {name: scratch, mountPath: /tmp}
+                {{- if $b.trustBundle }}
+                - {name: trust, mountPath: /trust, readOnly: true}
+                {{- end }}
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: {{ include "platform.claim" . | quote }}
+                readOnly: true
+            - name: settings
+              configMap: {name: {{ .Release.Name }}-backup}
+            - name: access
+              secret:
+                secretName: {{ $b.credentialsSecret | quote }}
+                defaultMode: 0444
+                items: [{key: credentials, path: credentials}]
+            {{- if $b.trustBundle }}
+            - name: trust
+              configMap:
+                name: {{ $b.trustBundle | quote }}
+                items: [{key: ca.crt, path: ca.crt}]
+            {{- end }}
+            - name: scratch
+              emptyDir: {medium: Memory, sizeLimit: 192Mi}
+{{- end }}

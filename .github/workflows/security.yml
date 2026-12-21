@@ -60,3 +60,4 @@ jobs:
         run: |
           python3 tests/test_findings.py > "$RUNNER_TEMP/gate-test.log"
           scripts/scan-runtime.sh
+          scripts/scan-platform.sh

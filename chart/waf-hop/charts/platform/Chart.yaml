@@ -1,0 +1,5 @@
+apiVersion: v2
+name: platform
+description: Private learning and portable encrypted history for WAF Hop
+version: 0.3.0
+type: application

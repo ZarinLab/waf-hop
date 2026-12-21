@@ -1,0 +1,58 @@
+{{- if and .Values.enabled (eq .Values.certificates "cert-manager") }}
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: {{ .Release.Name }}-seed
+  namespace: {{ .Release.Namespace }}
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ .Release.Name }}-ca
+  namespace: {{ .Release.Namespace }}
+spec:
+  isCA: true
+  commonName: {{ .Release.Name }}-ca
+  secretName: {{ .Release.Name }}-ca
+  duration: 43800h
+  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Never}
+  issuerRef: {kind: Issuer, name: {{ .Release.Name }}-seed}
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: {{ .Release.Name }}-issuer
+  namespace: {{ .Release.Namespace }}
+spec:
+  ca:
+    secretName: {{ .Release.Name }}-ca
+{{- range $role := list "client" "merger" "storage" }}
+{{- $name := printf "%s-%s" $.Release.Name $role }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  secretName: {{ $name }}
+  commonName: {{ $name }}
+  duration: 2160h
+  renewBefore: 720h
+  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Always}
+  issuerRef: {kind: Issuer, name: {{ $.Release.Name }}-issuer}
+  {{- if ne $role "client" }}
+  dnsNames: [{{ $name }}.{{ $.Release.Namespace }}.svc]
+  {{- end }}
+  usages:
+    - digital signature
+    {{- if ne $role "storage" }}
+    - client auth
+    {{- end }}
+    {{- if ne $role "client" }}
+    - server auth
+    {{- end }}
+{{- end }}
+{{- end }}

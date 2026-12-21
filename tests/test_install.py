@@ -91,6 +91,15 @@ class Install(unittest.TestCase):
         self.assertEqual(rule["to"][0]["podSelector"]["matchLabels"], self.selector)
         self.assertIn("server 10.0.0.42:80;", docs["ConfigMap"]["data"]["nginx.conf"])
 
+    def test_platform(self):
+        tenant = "0bdf4536-f410-4502-96d4-e25957ec5726"
+        with patch("builtins.input", side_effect=[tenant, ""]):
+            self.invoke("--interactive", "--pull-images", "-f", str(ROOT / "examples/backup.yaml"))
+        self.assertIn("kind: CronJob", self.rendered)
+        self.assertEqual(self.rendered.count("kind: Deployment"), 3)
+        self.assertEqual(self.values["platform"]["tenant"], tenant)
+        self.assertEqual(len(self.commands), 3)
+
     def test_install(self):
         docs = self.invoke("--model", str(self.model), "--pull-images", "--apply")
         self.assertIn("rollout", self.commands[-1])

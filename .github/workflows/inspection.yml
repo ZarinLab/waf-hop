@@ -13,7 +13,7 @@ jobs:
   verify:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
-    timeout-minutes: 22
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,6 +43,15 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends age
           python3 -B tests/test_learning_history.py
+
+      - name: Prepare the disposable platform lab
+        run: |
+          sudo apt-get install -y --no-install-recommends skopeo
+          scripts/install-trivy.sh
+      - name: Build and scan the history archive
+        run: scripts/build-history.sh "$RUNNER_TEMP"
+      - name: Install with Helm, merge synthetic learning and verify an encrypted snapshot
+        run: scripts/check-install.sh platform
 
       - name: Preload pinned public images
         run: |

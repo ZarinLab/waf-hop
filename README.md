@@ -1,18 +1,17 @@
 # WAF Hop
 
-Run the **open-appsec** web application firewall on your own Kubernetes cluster, in front of an **Ingress controller** or **Gateway API** implementation. NGINX terminates HTTPS and forwards inspected traffic to your private HTTP Service.
+Run the **open-appsec** web application firewall on Kubernetes in front of an **Ingress controller** or **Gateway API** data plane. NGINX terminates HTTPS and forwards inspected traffic to your private HTTP Service.
 
-## Install on premises
+## Install with Helm
 
-The basic model and a local prevention policy are included. To use your own advanced model, add `--model /secure/open-appsec-advanced-model.tgz`. Both paths run offline.
+One chart installs two offline WAF replicas with the basic model and a local prevention policy. Enable the bundled platform for SmartSync, Shared Files, mutual TLS and durable learning. Encrypted S3 history is optional.
 
-Download the [release](https://github.com/ZarinLab/waf-hop/releases/latest) installer and chart together. [Verify the files and prerequisites](docs/getting-started.md#install-on-premises), then preview a release with your own values.
+[Prepare your site values](docs/platform.md) and verify the [release files](https://github.com/ZarinLab/waf-hop/releases/latest), then run:
 
 ```sh
-python3 install.py --context lab --namespace inspection \
-  --host app.example.org --tls-secret app-tls --gateway ingress/private-http
+helm install edge ./waf-hop-0.3.0.tgz -n inspection -f site.yaml --wait --timeout 15m
 ```
 
-Add `--apply` to deploy two replicas. Preload the pinned images or add `--pull-images` to allow the nodes to fetch them. The installer discovers the gateway IP, selector and target port. Test the private endpoint before switching traffic.
+Python is optional on the operator workstation. The [guided installer](docs/getting-started.md#install-on-premises) discovers the gateway and can import an advanced model. Test the private endpoint before switching traffic.
 
-[Installation](docs/getting-started.md) · [Offline operation](OFFLINE.md) · [Shared learning and backup](docs/learning.md) · [Security](SECURITY.md) · [Chart reference](chart/waf-hop/README.md) · [Contributing](CONTRIBUTING.md)
+[Platform guide](docs/platform.md) · [Offline operation](OFFLINE.md) · [Recovery](docs/learning.md) · [Security](SECURITY.md) · [Chart reference](chart/waf-hop/README.md) · [Contributing](CONTRIBUTING.md)

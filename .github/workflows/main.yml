@@ -51,6 +51,16 @@ jobs:
           mkdir dist
           PATH="$RUNNER_TEMP/linux-amd64:$PATH" scripts/check-package.sh dist
 
+      - name: Prepare the offline backup image
+        if: steps.candidate.outputs.tag
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends skopeo
+          scripts/install-trivy.sh
+      - name: Scan and include the importable history archive and digest
+        if: steps.candidate.outputs.tag
+        run: scripts/build-history.sh dist
+
       - name: Publish checksummed assets from the verified revision
         if: steps.candidate.outputs.tag
         env:
