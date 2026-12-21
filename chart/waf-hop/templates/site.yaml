@@ -11,7 +11,14 @@
 apiVersion: v1
 kind: ConfigMap
 metadata: {{ $bundle.metadata | toJson }}
-{{- with $bundle.text }}
+{{- $text := deepCopy (default dict $bundle.text) }}
+{{- if $bundle.includeCompanionDrain }}
+{{- if or (hasKey $text "companion-drain.sh") (hasKey (default dict $bundle.binary) "companion-drain.sh") }}
+{{- fail "companion-drain.sh is reserved when includeCompanionDrain is enabled" }}
+{{- end }}
+{{- $_ := set $text "companion-drain.sh" (required "missing companion hook" ($.Files.Get "files/companion-drain.sh")) }}
+{{- end }}
+{{- with $text }}
 data: {{ . | toJson }}
 {{- end }}
 {{- with $bundle.binary }}

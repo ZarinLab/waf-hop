@@ -80,3 +80,35 @@ Test allow and block decisions, disconnected startup, denied external
 access, per-worker learning and a backup restore. A synchronized replica
 confirms propagation. It does not measure model accuracy or give a
 vendor learning grade.
+
+## Give companions time to stop
+
+For Linux site profiles with a custom proxy lifecycle, set
+`includeCompanionDrain: true` on a `site.bundles` entry. Mount the resulting
+ConfigMap directory read-only in the agent and any event reader. In their
+`preStop` scripts, source the helper and call it once. For example, with a
+150-second pod grace period and a proxy listening on TCP 8443, use
+
+```sh
+set -eu
+. /opt/hooks/companion-drain.sh
+wait_for_proxy '20FB' '' 115 120
+```
+
+List **all** proxy ports in uppercase four-digit hex separated by spaces.
+Leave the second argument empty unless a private relay shares a port.
+Only that relay's exact local address and port in Linux TCP table format
+may be excluded. The helper needs a POSIX shell, awk, sleep, monotonic
+uptime and both TCP tables. Check the rendered files and port inventory
+before a rollout. Arrange endpoint withdrawal and graceful proxy shutdown
+separately. This helper does not signal the proxy.
+
+Three quiet samples allow an early exit. At 115 seconds the example
+records a warning. Starting at 120 seconds, three consecutive samples
+showing only orphaned FIN_WAIT1 output allow the agent to start cleanup.
+An event reader can wait longer, for example until 135 seconds, to keep
+the network namespace available for retransmission. Budget for each
+process to exit before the pod deadline. Listeners, owned sockets,
+incoming data and unreadable tables still hold the hook. The kubelet
+can force termination at the deadline. Treat any warning or unacknowledged
+output as a failed handoff. Verify delivery at the client before proceeding.
