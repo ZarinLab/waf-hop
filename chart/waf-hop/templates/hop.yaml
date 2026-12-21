@@ -1,3 +1,4 @@
+{{- if not .Values.site.enabled -}}
 {{- $o := .Values.offline -}}
 {{- if and (not $o.enabled) (or $o.pullImages $o.backendLabels $o.modelSecret $o.modelSHA256) -}}
   {{- fail "offline installation settings cannot be used in hybrid mode" -}}
@@ -345,3 +346,4 @@ spec:
           emptyDir: {}
         - name: logs
           emptyDir: {sizeLimit: 512Mi}
+{{- end }}

@@ -1,0 +1,201 @@
+{{- if .Values.site.enabled }}
+{{- $s := .Values.site }}
+{{- if or .Values.platform.enabled .Values.platform.backup.enabled .Values.localLearning.enabled (not .Values.offline.enabled) }}
+{{- fail "site requires offline mode and owns the complete learning stack" }}
+{{- end }}
+{{- if and (eq $s.network.provider "external") .Values.ciliumDenyWorld }}
+{{- fail "external network policy must have a single owner" }}
+{{- end }}
+{{- range $bundle := $s.bundles }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {{ $bundle.metadata | toJson }}
+{{- with $bundle.text }}
+data: {{ . | toJson }}
+{{- end }}
+{{- with $bundle.binary }}
+binaryData: {{ . | toJson }}
+{{- end }}
+{{- end }}
+{{- range $cert := $s.certificates }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {{ $cert.metadata | toJson }}
+spec:
+  secretName: {{ $cert.secretName | quote }}
+  issuerRef: {{ $cert.issuerRef | toJson }}
+  {{- with $cert.options }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}
+{{- end }}
+{{- with $s.issuer }}
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata: {{ .metadata | toJson }}
+spec:
+  ca:
+    secretName: {{ .caSecret | quote }}
+{{- end }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $s.merger.account | quote }}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {{ $s.claim.metadata | toJson }}
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: {{ $s.claim.storageClass | quote }}
+  resources:
+    requests:
+      storage: {{ $s.claim.size | quote }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $s.hop.name }}
+  labels: {{ include "hop.siteLabels" (list $s.hop $) }}
+spec:
+  minAvailable: 1
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels: {{ $s.hop.selector | toJson }}
+{{- $identities := dict }}
+{{- $services := dict }}
+{{- range $role := list "hop" "merger" "storage" }}
+{{- $w := index $s $role }}
+{{- $hop := eq $role "hop" }}
+{{- if or (hasKey $identities $w.name) (hasKey $identities ($w.selector | toJson)) }}
+{{- fail "use a distinct name and selector for each role" }}
+{{- end }}
+{{- $_ := set $identities $w.name true }}
+{{- $_ := set $identities ($w.selector | toJson) true }}
+{{- range $other := list "hop" "merger" "storage" "backup" }}
+{{- if and (ne $other $role) (hasKey $s $other) }}
+{{- $peer := index $s $other }}
+{{- $labels := merge (deepCopy ($peer.selector | default dict)) ($peer.podLabels | default dict) }}
+{{- $matches := true }}
+{{- range $key, $value := $w.selector }}
+{{- if ne (index $labels $key) $value }}{{ $matches = false }}{{ end }}
+{{- end }}
+{{- if $matches }}
+{{- fail "role selectors must not overlap" }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- range $service := $w.services }}
+{{- if hasKey $services $service.metadata.name }}{{ fail "duplicate service" }}{{ end }}
+{{- $_ := set $services $service.metadata.name true }}
+---
+apiVersion: v1
+kind: Service
+metadata: {{ $service.metadata | toJson }}
+spec:
+  selector: {{ $w.selector | toJson }}
+  {{- if $hop }}
+  type: LoadBalancer
+  allocateLoadBalancerNodePorts: false
+  externalTrafficPolicy: {{ $service.trafficPolicy }}
+  ports: {{ $service.ports | toJson }}
+  {{- else }}
+  ports:
+    - port: {{ $service.port }}
+      targetPort: {{ (first $w.tls.ports).containerPort }}
+  {{- end }}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $w.name }}
+  labels: {{ include "hop.siteLabels" (list $w $) }}
+spec:
+  {{- if $hop }}
+  replicas: {{ $w.replicas }}
+  progressDeadlineSeconds: {{ $w.progressDeadlineSeconds }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  {{- else }}
+  replicas: 1
+  strategy: {type: Recreate}
+  {{- end }}
+  {{- if hasKey $w "minReadySeconds" }}
+  minReadySeconds: {{ $w.minReadySeconds }}
+  {{- end }}
+  selector:
+    matchLabels: {{ $w.selector | toJson }}
+  template:
+    metadata:
+      labels: {{ merge (deepCopy $w.selector) $w.podLabels | toJson }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      dnsPolicy: None
+      dnsConfig: {nameservers: ["127.0.0.1"]}
+      {{- if $hop }}
+      terminationGracePeriodSeconds: {{ $w.graceSeconds }}
+      {{- with $w.affinity }}
+      affinity: {{ . | toJson }}
+      {{- end }}
+      {{- with $w.hostAliases }}
+      hostAliases: {{ . | toJson }}
+      {{- end }}
+      {{- else if eq $role "merger" }}
+      serviceAccountName: {{ $w.account }}
+      {{- end }}
+      {{- with $w.imagePullSecrets }}
+      imagePullSecrets: {{ . | toJson }}
+      {{- end }}
+      containers:
+        {{- if $hop }}
+        - {{ $w.proxy | toJson }}
+        - {{ $w.agent | toJson }}
+        {{- with $w.events }}
+        - {{ . | toJson }}
+        {{- end }}
+        {{- else }}
+        - {{ $w.backend | toJson }}
+        - {{ $w.tls | toJson }}
+        {{- end }}
+      volumes: {{ include "hop.siteVolumes" (list $s $w $role) }}
+{{- end }}
+{{- with $s.backup }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {{ .metadata | toJson }}
+spec:
+  schedule: {{ .schedule | quote }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  failedJobsHistoryLimit: 3
+  successfulJobsHistoryLimit: 3
+  startingDeadlineSeconds: {{ .startDeadline }}
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: {{ .deadline }}
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels: {{ .podLabels | toJson }}
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext: {{ .securityContext | toJson }}
+          {{- with .prepare }}
+          initContainers:
+            - {{ . | toJson }}
+          {{- end }}
+          containers:
+            - {{ .upload | toJson }}
+          volumes: {{ include "hop.siteVolumes" (list $s . "backup") }}
+{{- end }}
+{{- end }}

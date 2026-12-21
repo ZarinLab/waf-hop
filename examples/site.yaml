@@ -1,0 +1,290 @@
+# Render fixture only. Supply reviewed images, listener files, TLS and backup settings.
+site:
+  enabled: true
+  network:
+    provider: kubernetes
+    gatewayNamespace: routing
+    gatewayLabels:
+      app: gateway
+    gatewayPort: 8080
+    backupIPv4: 192.0.2.40
+  bundles:
+  - metadata:
+      name: edge-settings
+    text:
+      routes.conf: '# Literal {{ .Release.Name }}
+
+        '
+  claim:
+    metadata:
+      name: patterns
+    storageClass: shared
+    size: 10Gi
+  hop:
+    name: edge
+    labels:
+      app: edge
+    selector:
+      app: edge
+    podLabels:
+      part: inspection
+    volumes:
+    - name: config
+      configMap:
+        name: edge-settings
+    replicas: 2
+    graceSeconds: 120
+    progressDeadlineSeconds: 600
+    proxy:
+      name: proxy
+      image: registry.example.invalid/proxy@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      securityContext:
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+          - ALL
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          cpu: '1'
+          memory: 256Mi
+      volumeMounts:
+      - name: config
+        mountPath: /etc/profile-data
+        readOnly: true
+      ports:
+      - containerPort: 8443
+      readinessProbe:
+        tcpSocket:
+          port: 8443
+    agent:
+      name: agent
+      image: registry.example.invalid/agent@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      securityContext:
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+          - ALL
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          cpu: '1'
+          memory: 256Mi
+      volumeMounts:
+      - name: config
+        mountPath: /etc/profile-data
+        readOnly: true
+    services:
+    - metadata:
+        name: public-edge
+      trafficPolicy: Cluster
+      ports:
+      - name: https
+        port: 443
+        targetPort: 8443
+    - metadata:
+        name: private-edge
+      trafficPolicy: Cluster
+      ports:
+      - name: https
+        port: 443
+        targetPort: 9443
+  merger:
+    name: merge
+    labels:
+      app: merge
+    selector:
+      app: merge
+    podLabels:
+      part: inspection
+    volumes:
+    - name: config
+      configMap:
+        name: edge-settings
+    backend:
+      name: merge
+      image: registry.example.invalid/merge@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      securityContext:
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+          - ALL
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          cpu: '1'
+          memory: 256Mi
+      volumeMounts:
+      - name: config
+        mountPath: /etc/profile-data
+        readOnly: true
+    tls:
+      name: tls
+      image: registry.example.invalid/tls@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      securityContext:
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+          - ALL
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          cpu: '1'
+          memory: 256Mi
+      volumeMounts:
+      - name: config
+        mountPath: /etc/profile-data
+        readOnly: true
+      ports:
+      - containerPort: 9443
+      readinessProbe:
+        tcpSocket:
+          port: 9443
+    services:
+    - metadata:
+        name: merge
+      port: 443
+    account: merge-account
+  storage:
+    name: files
+    labels:
+      app: files
+    selector:
+      app: files
+    podLabels:
+      part: inspection
+    volumes:
+    - name: config
+      configMap:
+        name: edge-settings
+    - name: history
+      persistentVolumeClaim:
+        claimName: patterns
+        readOnly: false
+    backend:
+      name: files
+      image: registry.example.invalid/files@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      securityContext:
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+          - ALL
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          cpu: '1'
+          memory: 256Mi
+      volumeMounts:
+      - name: config
+        mountPath: /etc/profile-data
+        readOnly: true
+      - name: history
+        mountPath: /history
+        readOnly: false
+    tls:
+      name: tls
+      image: registry.example.invalid/tls@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      securityContext:
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+          - ALL
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          cpu: '1'
+          memory: 256Mi
+      volumeMounts:
+      - name: config
+        mountPath: /etc/profile-data
+        readOnly: true
+      ports:
+      - containerPort: 9443
+      readinessProbe:
+        tcpSocket:
+          port: 9443
+    services:
+    - metadata:
+        name: files
+      port: 443
+  backup:
+    metadata:
+      name: archive
+    schedule: 0 3 * * *
+    startDeadline: 600
+    deadline: 900
+    podLabels:
+      app: archive
+    volumes:
+    - name: config
+      configMap:
+        name: edge-settings
+    - name: history
+      persistentVolumeClaim:
+        claimName: patterns
+        readOnly: true
+    securityContext:
+      seccompProfile:
+        type: RuntimeDefault
+    upload:
+      name: archive
+      image: registry.example.invalid/archive@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      securityContext:
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+          - ALL
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          cpu: '1'
+          memory: 256Mi
+      volumeMounts:
+      - name: config
+        mountPath: /etc/profile-data
+        readOnly: true
+      - name: history
+        mountPath: /history
+        readOnly: true

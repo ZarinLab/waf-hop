@@ -10,7 +10,9 @@
     "offline",
     "shutdown",
     "localLearning",
-    "platform"
+    "platform",
+    "site",
+    "ciliumDenyWorld"
   ],
   "properties": {
     "host": {
@@ -446,6 +448,1044 @@
           "maxProperties": 0
         }
       }
+    },
+    "site": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "enum": [
+                false
+              ]
+            }
+          },
+          "required": [
+            "enabled"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "enum": [
+                true
+              ]
+            },
+            "network": {
+              "$ref": "#/definitions/network"
+            },
+            "bundles": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/bundle"
+              },
+              "minItems": 1
+            },
+            "certificates": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/certificate"
+              },
+              "minItems": 1
+            },
+            "issuer": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "metadata": {
+                  "$ref": "#/definitions/metadata"
+                },
+                "caSecret": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 63,
+                  "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$"
+                }
+              },
+              "required": [
+                "metadata",
+                "caSecret"
+              ]
+            },
+            "claim": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "metadata": {
+                  "$ref": "#/definitions/metadata"
+                },
+                "storageClass": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 63,
+                  "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$"
+                },
+                "size": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[1-9][0-9]*(Gi|Ti)$"
+                }
+              },
+              "required": [
+                "metadata",
+                "storageClass",
+                "size"
+              ]
+            },
+            "hop": {
+              "$ref": "#/definitions/hop"
+            },
+            "merger": {
+              "$ref": "#/definitions/merger"
+            },
+            "storage": {
+              "$ref": "#/definitions/storage"
+            },
+            "backup": {
+              "$ref": "#/definitions/backup"
+            }
+          },
+          "required": [
+            "enabled",
+            "network",
+            "bundles",
+            "claim",
+            "hop",
+            "merger",
+            "storage"
+          ]
+        }
+      ]
+    },
+    "ciliumDenyWorld": {
+      "type": "boolean"
+    }
+  },
+  "definitions": {
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 63,
+          "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$"
+        },
+        "labels": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "annotations": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "bundle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "metadata": {
+          "$ref": "#/definitions/metadata"
+        },
+        "text": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "binary": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "metadata"
+      ],
+      "minProperties": 2
+    },
+    "certificate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "metadata": {
+          "$ref": "#/definitions/metadata"
+        },
+        "secretName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 63,
+          "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$"
+        },
+        "issuerRef": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 63,
+              "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$"
+            },
+            "kind": {
+              "enum": [
+                "Issuer",
+                "ClusterIssuer"
+              ]
+            },
+            "group": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "name"
+          ]
+        },
+        "options": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "commonName": {
+              "type": "string",
+              "minLength": 1
+            },
+            "duration": {
+              "type": "string",
+              "minLength": 1
+            },
+            "renewBefore": {
+              "type": "string",
+              "minLength": 1
+            },
+            "privateKey": {
+              "type": "object"
+            },
+            "dnsNames": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1
+            },
+            "isCA": {
+              "type": "boolean"
+            },
+            "usages": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1
+            }
+          },
+          "required": []
+        }
+      },
+      "required": [
+        "metadata",
+        "secretName",
+        "issuerRef"
+      ]
+    },
+    "volume": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 63,
+          "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$"
+        },
+        "configMap": {
+          "type": "object"
+        },
+        "secret": {
+          "type": "object"
+        },
+        "downwardAPI": {
+          "type": "object"
+        },
+        "emptyDir": {
+          "type": "object"
+        },
+        "persistentVolumeClaim": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "claimName": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 63,
+              "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$"
+            },
+            "readOnly": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "claimName"
+          ]
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "minProperties": 2,
+      "maxProperties": 2
+    },
+    "security": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allowPrivilegeEscalation": {
+          "enum": [
+            false
+          ]
+        },
+        "capabilities": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "add": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "NET_BIND_SERVICE",
+                  "SETGID",
+                  "SETUID",
+                  "CHOWN"
+                ]
+              },
+              "minItems": 1
+            },
+            "drop": {
+              "enum": [
+                [
+                  "ALL"
+                ]
+              ]
+            }
+          },
+          "required": [
+            "drop"
+          ]
+        },
+        "seccompProfile": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "enum": [
+                "RuntimeDefault"
+              ]
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        "readOnlyRootFilesystem": {
+          "type": "boolean"
+        },
+        "runAsNonRoot": {
+          "type": "boolean"
+        },
+        "runAsUser": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "runAsGroup": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "allowPrivilegeEscalation"
+      ]
+    },
+    "container": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 63,
+          "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$"
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9./_:-]+@sha256:[a-f0-9]{64}$"
+        },
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "env": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "minItems": 0
+        },
+        "envFrom": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "minItems": 1
+        },
+        "ports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 63,
+                "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$"
+              },
+              "containerPort": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              "protocol": {
+                "enum": [
+                  "TCP"
+                ]
+              }
+            },
+            "required": [
+              "containerPort"
+            ]
+          },
+          "minItems": 1
+        },
+        "volumeMounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 63,
+                "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$"
+              },
+              "mountPath": {
+                "type": "string",
+                "minLength": 1
+              },
+              "subPath": {
+                "type": "string",
+                "minLength": 1
+              },
+              "readOnly": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "name",
+              "mountPath"
+            ]
+          },
+          "minItems": 1
+        },
+        "resources": {
+          "type": "object"
+        },
+        "securityContext": {
+          "$ref": "#/definitions/security"
+        },
+        "lifecycle": {
+          "type": "object"
+        },
+        "readinessProbe": {
+          "type": "object"
+        },
+        "livenessProbe": {
+          "type": "object"
+        },
+        "startupProbe": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "name",
+        "image",
+        "resources",
+        "securityContext",
+        "volumeMounts"
+      ]
+    },
+    "door": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "metadata": {
+          "$ref": "#/definitions/metadata"
+        },
+        "trafficPolicy": {
+          "enum": [
+            "Cluster",
+            "Local"
+          ]
+        },
+        "ports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 63,
+                "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$"
+              },
+              "port": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              "targetPort": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              }
+            },
+            "required": [
+              "name",
+              "port",
+              "targetPort"
+            ]
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "metadata",
+        "trafficPolicy",
+        "ports"
+      ]
+    },
+    "hop": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 63,
+          "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$"
+        },
+        "labels": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "selector": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "podLabels": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "imagePullSecrets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 63,
+                "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "minItems": 1
+        },
+        "volumes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/volume"
+          },
+          "minItems": 1
+        },
+        "minReadySeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "services": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/door"
+          },
+          "minItems": 1
+        },
+        "replicas": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "progressDeadlineSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "graceSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "affinity": {
+          "type": "object"
+        },
+        "hostAliases": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "minItems": 1
+        },
+        "proxy": {
+          "$ref": "#/definitions/container"
+        },
+        "agent": {
+          "$ref": "#/definitions/container"
+        },
+        "events": {
+          "$ref": "#/definitions/container"
+        }
+      },
+      "required": [
+        "name",
+        "labels",
+        "selector",
+        "podLabels",
+        "volumes",
+        "services",
+        "replicas",
+        "progressDeadlineSeconds",
+        "graceSeconds",
+        "proxy",
+        "agent"
+      ]
+    },
+    "merger": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 63,
+          "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$"
+        },
+        "labels": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "selector": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "podLabels": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "imagePullSecrets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 63,
+                "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "minItems": 1
+        },
+        "volumes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/volume"
+          },
+          "minItems": 1
+        },
+        "minReadySeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "services": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "metadata": {
+                "$ref": "#/definitions/metadata"
+              },
+              "port": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              }
+            },
+            "required": [
+              "metadata",
+              "port"
+            ]
+          },
+          "minItems": 1
+        },
+        "backend": {
+          "$ref": "#/definitions/container"
+        },
+        "tls": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/container"
+            },
+            {
+              "required": [
+                "ports"
+              ]
+            }
+          ]
+        },
+        "account": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 63,
+          "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$"
+        }
+      },
+      "required": [
+        "name",
+        "labels",
+        "selector",
+        "podLabels",
+        "volumes",
+        "services",
+        "backend",
+        "tls",
+        "account"
+      ]
+    },
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 63,
+          "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$"
+        },
+        "labels": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "selector": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "podLabels": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "imagePullSecrets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 63,
+                "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "minItems": 1
+        },
+        "volumes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/volume"
+          },
+          "minItems": 1
+        },
+        "minReadySeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "services": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "metadata": {
+                "$ref": "#/definitions/metadata"
+              },
+              "port": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              }
+            },
+            "required": [
+              "metadata",
+              "port"
+            ]
+          },
+          "minItems": 1
+        },
+        "backend": {
+          "$ref": "#/definitions/container"
+        },
+        "tls": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/container"
+            },
+            {
+              "required": [
+                "ports"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "labels",
+        "selector",
+        "podLabels",
+        "volumes",
+        "services",
+        "backend",
+        "tls"
+      ]
+    },
+    "backup": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "metadata": {
+          "$ref": "#/definitions/metadata"
+        },
+        "schedule": {
+          "type": "string",
+          "minLength": 1
+        },
+        "startDeadline": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "deadline": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "securityContext": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "seccompProfile": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "enum": [
+                    "RuntimeDefault"
+                  ]
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          },
+          "required": [
+            "seccompProfile"
+          ]
+        },
+        "podLabels": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "volumes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/volume"
+          },
+          "minItems": 1
+        },
+        "upload": {
+          "$ref": "#/definitions/container"
+        },
+        "prepare": {
+          "$ref": "#/definitions/container"
+        }
+      },
+      "required": [
+        "metadata",
+        "schedule",
+        "startDeadline",
+        "deadline",
+        "securityContext",
+        "podLabels",
+        "volumes",
+        "upload"
+      ]
+    },
+    "network": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "provider": {
+              "enum": [
+                "external"
+              ]
+            },
+            "acknowledgeIsolation": {
+              "enum": [
+                true
+              ]
+            }
+          },
+          "required": [
+            "provider",
+            "acknowledgeIsolation"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "provider": {
+              "enum": [
+                "kubernetes"
+              ]
+            },
+            "gatewayNamespace": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 63,
+              "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$"
+            },
+            "gatewayLabels": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "gatewayPort": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "backupIPv4": {
+              "type": "string",
+              "minLength": 1,
+              "format": "ipv4",
+              "pattern": "^[0-9]+(\\.[0-9]+){3}$"
+            }
+          },
+          "required": [
+            "provider",
+            "gatewayNamespace",
+            "gatewayLabels",
+            "gatewayPort"
+          ]
+        }
+      ]
     }
   }
 }

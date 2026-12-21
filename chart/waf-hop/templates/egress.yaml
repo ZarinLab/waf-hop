@@ -1,3 +1,4 @@
+{{- if not .Values.site.enabled -}}
 {{- if .Values.offline.enabled }}
 {{- if not .Values.offline.gatewayIPv4 }}
 {{- fail "offline.gatewayIPv4 must be the private gateway Service IPv4 address" }}
@@ -38,4 +39,5 @@ spec:
         - {protocol: TCP, port: 8443}
     {{- end }}
     {{- end }}
+{{- end }}
 {{- end }}

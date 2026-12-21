@@ -64,3 +64,9 @@ platform:
     credentialsSecret: ""
     recipient: ""
     trustBundle: ""
+# Optional explicit world deny in addition to Kubernetes NetworkPolicy.
+ciliumDenyWorld: false
+# Advanced offline integrations with their own reviewed container contract.
+# See docs/site.md in the source distribution.
+site:
+  enabled: false

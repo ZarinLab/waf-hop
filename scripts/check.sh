@@ -9,4 +9,6 @@ helm lint chart/waf-hop --strict -f examples/values.yaml -f examples/platform.ya
 python3 -B tests/check.py
 python3 -B tests/test_install.py
 python3 -B tests/test_platform.py
+helm lint chart/waf-hop --strict -f examples/site.yaml
+python3 -B tests/test_site.py
 node tests/gate.mjs
