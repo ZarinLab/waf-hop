@@ -11,4 +11,5 @@ python3 -B tests/test_install.py
 python3 -B tests/test_platform.py
 helm lint chart/waf-hop --strict -f examples/site.yaml
 python3 -B tests/test_site.py
+python3 -B tests/test_tuning.py
 node tests/gate.mjs

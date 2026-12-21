@@ -31,3 +31,7 @@ app.kubernetes.io/instance: {{ .Release.Name | quote }}
 {{- end -}}
 {{- toJson $volumes -}}
 {{- end -}}
+
+{{- define "tuning.client" -}}
+{{ printf "%s-meter-%s" .Release.Name (printf "%s%s" (.Files.Get "tuning/settings.py") (.Files.Get "tuning/collect.py") | sha256sum | trunc 10) }}
+{{- end -}}

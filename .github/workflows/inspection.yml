@@ -50,6 +50,8 @@ jobs:
           scripts/install-trivy.sh
       - name: Build and scan the history archive
         run: scripts/build-history.sh "$RUNNER_TEMP"
+      - name: Verify standalone tuning, encrypted restore and the offline image
+        run: scripts/build-history.sh "$RUNNER_TEMP" tuning
       - name: Install with Helm, merge synthetic learning and verify an encrypted snapshot
         run: scripts/check-install.sh platform
 

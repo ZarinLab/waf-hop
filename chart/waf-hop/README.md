@@ -71,3 +71,34 @@ Use the paired WAF Hop runtime images. The agent requires a preinstalled engine 
 | Rollout | The template hashes the generated ConfigMap. Use new names when rotating an external certificate or CA bundle. Their contents are outside that hash. |
 
 The proxy reserves `/__hop_block.txt` and `/__hop_allow.txt` for loopback checks. Do not reuse these paths in application routes. Hybrid mode creates no network policies. See the [offline guide](https://github.com/ZarinLab/waf-hop/blob/main/OFFLINE.md) for the egress policy, cold-start procedure and limitations. Review the [example](https://github.com/ZarinLab/waf-hop/tree/main/examples) before connecting a gateway.
+
+## Optional standalone tuning
+
+See the [integration requirements](https://github.com/ZarinLab/waf-hop/blob/main/docs/tuning.md) before enabling collection or routing the dashboard.
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `tuning.enabled` | false | Run standalone scoring against local learning. |
+| `tuning.image` | empty | Digest from the verified tuning archive. |
+| `tuning.pullImages` | false | Permit a preconfigured mirror on first install. |
+| `tuning.storageClass` | default | Database claim class. |
+| `tuning.size` | 4Gi | Dedicated database claim size. |
+| `tuning.tenant` | empty | Existing site tenant UUID. Leave empty for the bundled platform. |
+| `tuning.sourceClaim` | empty | Optional site-managed read-only projection of counters and processed confidence. |
+| `tuning.learningGroup` | 10002 | Group with read access to the learning files. |
+| `tuning.assets` | Any | Exact policy asset IDs to include. |
+| `tuning.cilium` | false | Additional explicit network denies using Cilium. |
+| `tuning.dashboard.enabled` | false | Serve a read-only view to the selected gateway. |
+| `tuning.dashboard.gatewayNamespace` | empty | Namespace of the trusted identity proxy. |
+| `tuning.dashboard.gatewayLabels` | empty | Exact pod selector for that proxy. |
+| `tuning.dashboard.viewerSHA256` | empty | SHA-256 of one lowercased authorized email address. |
+| `tuning.backup.enabled` | false | Prepare encrypted snapshots and upload daily. |
+| `tuning.backup.site` | empty | Unique site prefix. |
+| `tuning.backup.bucket` | empty | Existing bucket with versioning and expiration policies. |
+| `tuning.backup.region` | empty | SigV4 region. |
+| `tuning.backup.endpointHost` | empty | S3 HTTPS hostname. |
+| `tuning.backup.endpointIPv4` | empty | Only permitted upload destination. |
+| `tuning.backup.credentialsSecret` | empty | Namespaced uploader Secret. |
+| `tuning.backup.recipient` | empty | Public age X25519 recipient. |
+| `tuning.backup.hourUTC` | 4 | Daily upload hour. |
+| `tuning.backup.minuteUTC` | 10 | Daily upload minute. |

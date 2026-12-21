@@ -70,3 +70,31 @@ ciliumDenyWorld: false
 # See docs/site.md in the source distribution.
 site:
   enabled: false
+# Optional standalone open-appsec tuning. See docs/tuning.md before enabling.
+tuning:
+  enabled: false
+  image: ""
+  pullImages: false
+  storageClass: ""
+  size: 4Gi
+  tenant: ""  # Site profile only. The bundled platform supplies its own.
+  sourceClaim: ""  # Optional site projection, always mounted read-only.
+  learningGroup: 10002
+  assets: ["Any"]
+  cilium: false
+  dashboard:
+    enabled: false
+    gatewayNamespace: ""
+    gatewayLabels: {}
+    viewerSHA256: ""
+  backup:
+    enabled: false
+    site: ""
+    bucket: ""
+    region: ""
+    endpointHost: ""
+    endpointIPv4: ""
+    credentialsSecret: ""
+    recipient: ""
+    hourUTC: 4
+    minuteUTC: 10

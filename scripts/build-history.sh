@@ -2,8 +2,15 @@
 # Build an importable OCI archive and a matching Helm override, without pushing.
 set -euo pipefail
 out=${1:?output directory required}
-name=ghcr.io/zarinlab/waf-hop-history
-docker build --platform linux/amd64 --provenance=false -t "$name:local" -f images/history.Dockerfile .
+component=${2:-history}
+case "$component" in
+    history) build=(-f images/history.Dockerfile .) ;;
+    tuning) build=(images/tuning) ;;
+    *) exit 2 ;;
+esac
+name=ghcr.io/zarinlab/waf-hop-$component
+docker build --platform linux/amd64 --provenance=false -t "$name:local" "${build[@]}"
+if [[ "$component" == tuning ]]; then scripts/test-tuning.sh "$name:local"; fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 skopeo copy "docker-daemon:$name:local" "oci:$tmp:$name:local"
@@ -15,8 +22,15 @@ jq --arg name "$name" --arg tag "sha-${digest#sha256:}" '
   }' "$tmp/index.json" >"$tmp/index.new"
 mv "$tmp/index.new" "$tmp/index.json"
 [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
-printf 'platform:\n  backup:\n    image: %s@%s\n' "$name" "$digest" > "$out/history.yaml"
+if [[ "$component" == tuning ]]; then
+    printf 'tuning:\n  image: %s@%s\n' "$name" "$digest" > "$out/tuning.yaml"
+else
+    printf 'platform:\n  backup:\n    image: %s@%s\n' "$name" "$digest" > "$out/history.yaml"
+fi
 trivy image --input "$tmp" --scanners vuln --format json -o "$tmp/report.json"
 jq -e 'any(.Results[]; .Type=="alpine") and all(.Results[].Vulnerabilities[]?;
   .Severity!="MEDIUM" and .Severity!="HIGH" and .Severity!="CRITICAL")' "$tmp/report.json"
-tar -cf "$out/history.tar" -C "$tmp" index.json oci-layout blobs
+if [[ "$component" == tuning ]]; then
+    jq -e 'any(.Results[]; .Type=="gobinary")' "$tmp/report.json"
+fi
+tar -cf "$out/$component.tar" -C "$tmp" index.json oci-layout blobs

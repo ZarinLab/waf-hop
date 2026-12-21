@@ -246,6 +246,9 @@ spec:
             - {name: trust, mountPath: /opt/hop/ca.crt, subPath: ca.crt, readOnly: true}
             {{- end }}
             {{- if (or .Values.localLearning.enabled .Values.platform.enabled) }}
+            {{- if .Values.tuning.enabled }}
+            - {name: observer, mountPath: /opt/observer, readOnly: true}
+            {{- end }}
             - {name: learning-client, mountPath: /opt/learning, readOnly: true}
             - {name: pod-identity, mountPath: /opt/pod, readOnly: true}
             {{- range $file := list "peers.json" "relay.py" }}
@@ -273,6 +276,10 @@ spec:
             items: [{key: waap.data.gz, path: waap.data.gz}]
         {{- end }}
         {{- if (or .Values.localLearning.enabled .Values.platform.enabled) }}
+        {{- if .Values.tuning.enabled }}
+        - name: observer
+          configMap: {name: {{ include "tuning.client" . }}}
+        {{- end }}
         - name: learning-client
           secret:
             secretName: {{ ternary (printf "%s-client" .Release.Name) .Values.localLearning.clientSecret .Values.platform.enabled | quote }}

@@ -156,7 +156,14 @@ spec:
       containers:
         {{- if $hop }}
         - {{ $w.proxy | toJson }}
+        {{- if $.Values.tuning.enabled }}
+        {{- $agent := deepCopy $w.agent }}
+        {{- $_ := set $agent "volumeMounts" (append $agent.volumeMounts (dict "name" "observer" "mountPath" "/opt/observer" "readOnly" true)) }}
+        {{- $_ := set $w "volumes" (append $w.volumes (dict "name" "observer" "configMap" (dict "name" (include "tuning.client" $)))) }}
+        - {{ $agent | toJson }}
+        {{- else }}
         - {{ $w.agent | toJson }}
+        {{- end }}
         {{- with $w.events }}
         - {{ . | toJson }}
         {{- end }}

@@ -166,6 +166,11 @@ def serve():
             f.write(nonce)
         tmp.replace(BEARER)
         Path("/tmp/relay-ready").touch()
+        if Path("/opt/observer/collect.py").is_file():
+            import sys
+            sys.path.insert(0, "/opt/observer")
+            import collect
+            collect.start(lambda: Peer(peers["storage"]), peers["tenant"], peers["agent"], 1)
         server.serve_forever()
 
 

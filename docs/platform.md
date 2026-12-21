@@ -37,8 +37,8 @@ The bundled model needs no registration. For an advanced model, supply a dedicat
 ## Install and verify
 
 ```sh
-helm template edge ./waf-hop-0.4.0.tgz -n inspection -f site.yaml
-helm install edge ./waf-hop-0.4.0.tgz -n inspection -f site.yaml --wait --timeout 15m
+helm template edge ./waf-hop-0.5.0.tgz -n inspection -f site.yaml
+helm install edge ./waf-hop-0.5.0.tgz -n inspection -f site.yaml --wait --timeout 15m
 kubectl -n inspection get pods,svc,pvc
 kubectl -n inspection rollout status deployment/hop-edge
 ```
@@ -58,7 +58,7 @@ Import the verified `history.tar` on each eligible containerd node with `bash im
 Copy [backup.yaml](../examples/backup.yaml) to a private file, replace the placeholders and remove its example image. Use your own public recipient. For a private CA set `platform.backup.trustBundle` to a ConfigMap containing `ca.crt`. Only the backup pod gets credentials and egress to cluster DNS and the configured private endpoint IP on TCP 443. Verify DNS labels and destination NAT behavior on your CNI. Add both files to the same Helm invocation:
 
 ```sh
-helm install edge ./waf-hop-0.4.0.tgz -n inspection -f site.yaml \
+helm install edge ./waf-hop-0.5.0.tgz -n inspection -f site.yaml \
   -f backup.yaml -f history.yaml --wait --timeout 15m
 ```
 
