@@ -80,6 +80,8 @@ tuning:
   tenant: ""  # Site profile only. The bundled platform supplies its own.
   sourceClaim: ""  # Optional site projection, always mounted read-only.
   learningGroup: 10002
+  # Optional site-assigned, isolated SELinux categories for a shared volume.
+  seLinuxLevel: ""
   assets: ["Any"]
   cilium: false
   dashboard:

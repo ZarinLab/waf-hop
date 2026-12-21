@@ -3,6 +3,10 @@
 {{- $b := $t.backup -}}
 {{- if and (not $t.enabled) (or $d.enabled $b.enabled) }}{{ fail "dashboard and tuning backup require tuning" }}{{ end }}
 {{- if $t.enabled }}
+{{- if $t.seLinuxLevel }}
+{{- $categories := splitList "," (trimPrefix "s0:" $t.seLinuxLevel) }}
+{{- if ne (len $categories) (len (uniq $categories)) }}{{ fail "use distinct SELinux categories" }}{{ end }}
+{{- end }}
 {{- $p := .Values.platform }}
 {{- $s := .Values.site }}
 {{- if or (not .Values.offline.enabled) (not (or $p.enabled $s.enabled)) (not $t.image) (gt (len .Release.Name) 40) }}
@@ -125,6 +129,9 @@ spec:
       dnsConfig: {nameservers: ["127.0.0.1"]}
       nodeSelector: {kubernetes.io/os: linux, kubernetes.io/arch: amd64}
       securityContext:
+        {{- with $t.seLinuxLevel }}
+        seLinuxOptions: {level: {{ . | quote }}}
+        {{- end }}
         fsGroup: 10070
         fsGroupChangePolicy: OnRootMismatch
         supplementalGroups: [{{ int $t.learningGroup }}]

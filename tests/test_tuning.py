@@ -34,6 +34,17 @@ class Tuning(unittest.TestCase):
             send(lambda: conn, "bad", agent, window)
         self.assertEqual(conn.close.call_count, 2)
 
+    def test_shared_volume_label(self):
+        level = "s0:c10,c123,c1001"
+        objects = render("--set-string", "tuning.seLinuxLevel=" + level.replace(",", r"\,"))
+        tune = objects["Deployment", "edge-tuning"]["spec"]
+        upload = objects["CronJob", "edge-tuning-upload"]["spec"]["jobTemplate"]["spec"]
+        for controller in (tune, upload):
+            context = controller["template"]["spec"]["securityContext"]
+            self.assertEqual(context["seLinuxOptions"], {"level": level})
+        for bad in ["s0", "unconfined_t", r"s0:c1\,c1", r"s0:c4\,c1024"]:
+            render("--set-string", "tuning.seLinuxLevel=" + bad, invalid=True)
+
     def test_guardrails(self):
         for flag in ("tuning.enabled=false", "tuning.image=latest", "tuning.unknown=true",
                      "tuning.dashboard.viewerSHA256=", "tuning.dashboard.gatewayNamespace=",
