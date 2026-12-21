@@ -1,0 +1,18 @@
+# Schema example only. Replace all placeholder inputs before installation.
+tuning:
+  enabled: true
+  image: ghcr.io/zarinlab/waf-hop-tuning@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  dashboard:
+    enabled: true
+    gatewayNamespace: gateway-system
+    gatewayLabels: {app: protected-proxy}
+    viewerSHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  backup:
+    enabled: true
+    site: test
+    bucket: history
+    region: example
+    endpointHost: s3.example.invalid
+    endpointIPv4: 10.10.1.20
+    credentialsSecret: tuning-archive
+    recipient: age1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

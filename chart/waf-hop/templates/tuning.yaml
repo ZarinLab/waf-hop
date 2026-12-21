@@ -1,0 +1,205 @@
+{{- $t := .Values.tuning -}}
+{{- $d := $t.dashboard -}}
+{{- $b := $t.backup -}}
+{{- if and (not $t.enabled) (or $d.enabled $b.enabled) }}{{ fail "dashboard and tuning backup require tuning" }}{{ end }}
+{{- if $t.enabled }}
+{{- $p := .Values.platform }}
+{{- $s := .Values.site }}
+{{- if or (not .Values.offline.enabled) (not (or $p.enabled $s.enabled)) (not $t.image) (gt (len .Release.Name) 40) }}
+{{- fail "tuning requires offline platform or site, pinned image and release name up to 40 characters" }}
+{{- end }}
+{{- if or (and $s.enabled (not $t.tenant)) (and $p.enabled $t.tenant) }}
+{{- fail "provide tuning.tenant only for the site profile" }}
+{{- end }}
+{{- if and $d.enabled (not (and $d.gatewayNamespace $d.gatewayLabels $d.viewerSHA256)) }}
+{{- fail "dashboard needs isolated gateway namespace, labels and viewer digest" }}
+{{- end }}
+{{- if and $b.enabled (not (and $b.site $b.bucket $b.region $b.endpointHost $b.endpointIPv4 $b.credentialsSecret $b.recipient)) }}
+{{- fail "incomplete tuning backup settings" }}
+{{- end }}
+{{- $name := printf "%s-tuning" .Release.Name }}
+{{- $labels := dict "waf-hop-tuning" .Release.Name }}
+{{- $claim := default (printf "%s-data" .Release.Name) $p.storage.existingClaim }}
+{{- $selector := dict "waf-hop-learning" .Release.Name "waf-hop-role" "storage" }}
+{{- if $s.enabled }}
+{{- $claim = $s.claim.metadata.name }}
+{{- $selector = $s.storage.selector }}
+{{- end }}
+{{- if eq $name $claim }}{{ fail "tuning must use its own database volume" }}{{ end }}
+{{- $files := .Files.Glob "tuning/*" }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: {{ include "tuning.client" . }}, namespace: {{ .Release.Namespace }}}
+data:
+  collect.py: |
+    {{- .Files.Get "tuning/collect.py" | nindent 4 }}
+  settings.py: |
+    {{- .Files.Get "tuning/settings.py" | nindent 4 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: {{ $name }}, namespace: {{ .Release.Namespace }}}
+data:
+  {{- $files.AsConfig | nindent 2 }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  annotations: {helm.sh/resource-policy: keep}
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with $t.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests: {storage: {{ $t.size | quote }}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: {{ $name }}, namespace: {{ .Release.Namespace }}}
+spec:
+  podSelector: {matchLabels: {{ $labels | toJson }}}
+  policyTypes: [Ingress, Egress]
+  egress: []
+  {{- if $d.enabled }}
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ $d.gatewayNamespace | quote }}}}
+          podSelector: {matchLabels: {{ $d.gatewayLabels | toJson }}}
+      ports: [{protocol: TCP, port: 9111}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: {{ $name }}, namespace: {{ .Release.Namespace }}}
+spec:
+  selector: {{ $labels | toJson }}
+  ports: [{name: http, port: 9111, targetPort: 9111}]
+  {{- else }}
+  ingress: []
+  {{- end }}
+{{- if $t.cilium }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata: {name: {{ $name }}, namespace: {{ .Release.Namespace }}}
+spec:
+  endpointSelector: {matchLabels: {{ $labels | toJson }}}
+  egressDeny: [{toEntities: [all]}]
+  ingressDeny:
+    {{- if $d.enabled }}
+    - fromEntities: [world, host, remote-node, kube-apiserver]
+    - fromEndpoints:
+        - matchExpressions:
+            - {key: "k8s:io.kubernetes.pod.namespace", operator: NotIn, values: [{{ $d.gatewayNamespace | quote }}]}
+        {{- range $k, $v := $d.gatewayLabels }}
+        - matchExpressions:
+            - {key: "k8s:io.kubernetes.pod.namespace", operator: In, values: [{{ $d.gatewayNamespace | quote }}]}
+            - {key: {{ $k | quote }}, operator: NotIn, values: [{{ $v | quote }}]}
+        {{- end }}
+    {{- else }}
+    - fromEntities: [all]
+    {{- end }}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: {{ $name }}, namespace: {{ .Release.Namespace }}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {{ $labels | toJson }}}
+  template:
+    metadata:
+      labels: {{ $labels | toJson }}
+      annotations:
+        checksum/code: {{ $files.AsConfig | sha256sum | quote }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      dnsPolicy: None
+      dnsConfig: {nameservers: ["127.0.0.1"]}
+      nodeSelector: {kubernetes.io/os: linux, kubernetes.io/arch: amd64}
+      securityContext:
+        fsGroup: 10070
+        fsGroupChangePolicy: OnRootMismatch
+        supplementalGroups: [{{ int $t.learningGroup }}]
+        seccompProfile: {type: RuntimeDefault}
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector: {matchLabels: {{ $selector | toJson }}}
+      containers:
+        {{- $roles := list "database" "engine" "observer" }}
+        {{- if $d.enabled }}{{ $roles = append $roles "dashboard" }}{{ end }}
+        {{- if $b.enabled }}{{ $roles = append $roles "snapshot" }}{{ end }}
+        {{- range $role := $roles }}
+        - name: {{ $role }}
+          image: {{ $t.image | quote }}
+          imagePullPolicy: {{ ternary "IfNotPresent" "Never" $t.pullImages }}
+          securityContext:
+            {{- include "platform.security" 10070 | nindent 12 }}
+          resources:
+            requests: {cpu: 25m, memory: 64Mi}
+            limits: {cpu: "1", memory: {{ ternary "128Mi" "512Mi" (eq $role "dashboard") }}}
+          {{- if eq $role "observer" }}
+          command: [python3, -I, -B, /code/observer.py]
+          env:
+            - {name: TENANT, value: {{ default $p.tenant $t.tenant | quote }}}
+            - {name: ASSETS, value: {{ $t.assets | toJson | quote }}}
+          readinessProbe:
+            exec: {command: [python3, -I, -c, "import os,time,sys; sys.exit(time.time()-os.stat('/view/index.html').st_mtime>150)"]}
+            periodSeconds: 15
+            timeoutSeconds: 5
+          {{- else if eq $role "dashboard" }}
+          command: [python3, -I, -B, /code/dashboard.py]
+          env:
+            - {name: VIEWER_SHA256, value: {{ $d.viewerSHA256 | quote }}}
+          ports: [{containerPort: 9111, name: http}]
+          {{- else }}
+          command: [sh, /code/{{ $role }}.sh]
+          {{- if eq $role "engine" }}
+          readinessProbe:
+            exec: {command: [curl, -fs, --max-time, "2", -o, /dev/null, "http://127.0.0.1:8181/health/ready"]}
+            periodSeconds: 10
+            timeoutSeconds: 4
+          {{- else if eq $role "snapshot" }}
+          env:
+            - {name: RECIPIENT, value: {{ $b.recipient | quote }}}
+          {{- end }}
+          {{- end }}
+          volumeMounts:
+            - {name: code, mountPath: /code, readOnly: true}
+            {{- if has $role (list "database" "engine" "snapshot") }}
+            - {name: auth, mountPath: /auth, readOnly: {{ ne $role "database" }}}
+            {{- end }}
+            {{- if eq $role "database" }}
+            - {name: data, subPath: database, mountPath: /data}
+            - {name: socket, mountPath: /tmp}
+            {{- else if eq $role "observer" }}
+            - {name: data, subPath: attributes, mountPath: /state}
+            - {name: learning, mountPath: /learning, readOnly: true}
+            - {name: view, mountPath: /view}
+            {{- else if eq $role "dashboard" }}
+            - {name: view, mountPath: /view, readOnly: true}
+            {{- else if eq $role "snapshot" }}
+            - {name: data, subPath: attributes, mountPath: /state, readOnly: true}
+            - {name: data, subPath: outbox, mountPath: /outbox}
+            - {name: work, mountPath: /tmp}
+            {{- end }}
+        {{- end }}
+      volumes:
+        - {name: code, configMap: {name: {{ $name }}}}
+        - {name: auth, emptyDir: {medium: Memory, sizeLimit: 1Mi}}
+        - {name: view, emptyDir: {medium: Memory, sizeLimit: 2Mi}}
+        - {name: socket, emptyDir: {medium: Memory, sizeLimit: 2Mi}}
+        {{- if $b.enabled }}
+        - {name: work, emptyDir: {medium: Memory, sizeLimit: 256Mi}}
+        {{- end }}
+        - {name: data, persistentVolumeClaim: {claimName: {{ $name }}}}
+        - {name: learning, persistentVolumeClaim: {claimName: {{ $claim }}, readOnly: true}}
+{{- end }}

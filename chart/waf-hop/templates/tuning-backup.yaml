@@ -1,0 +1,91 @@
+{{- $t := .Values.tuning }}
+{{- $b := $t.backup }}
+{{- if and $t.enabled $b.enabled }}
+{{- $name := printf "%s-tuning" .Release.Name }}
+{{- $labels := dict "waf-hop-tuning-upload" .Release.Name }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: {{ $name }}-upload, namespace: {{ .Release.Namespace }}}
+spec:
+  podSelector: {matchLabels: {{ $labels | toJson }}}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to: [{ipBlock: {cidr: "{{ $b.endpointIPv4 }}/32"}}]
+      ports: [{protocol: TCP, port: 443}]
+{{- if $t.cilium }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata: {name: {{ $name }}-upload, namespace: {{ .Release.Namespace }}}
+spec:
+  endpointSelector: {matchLabels: {{ $labels | toJson }}}
+  ingressDeny: [{fromEntities: [all]}]
+  egressDeny:
+    - toEntities: [cluster, host, remote-node, kube-apiserver]
+    - toCIDRSet:
+        - cidr: "0.0.0.0/0"
+          except: ["{{ $b.endpointIPv4 }}/32"]
+        - cidr: "::/0"
+{{- end }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: {{ $name }}-upload, namespace: {{ .Release.Namespace }}}
+spec:
+  schedule: "{{ int $b.minuteUTC }} {{ int $b.hourUTC }} * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 900
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 660
+      template:
+        metadata:
+          labels: {{ $labels | toJson }}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          dnsPolicy: None
+          dnsConfig: {nameservers: ["127.0.0.1"]}
+          securityContext: {seccompProfile: {type: RuntimeDefault}}
+          nodeSelector: {kubernetes.io/os: linux, kubernetes.io/arch: amd64}
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector: {matchLabels: {waf-hop-tuning: {{ .Release.Name | quote }}}}
+          containers:
+            - name: upload
+              command: [sh, /code/upload.sh]
+              image: {{ $t.image | quote }}
+              imagePullPolicy: {{ ternary "IfNotPresent" "Never" $t.pullImages }}
+              securityContext:
+                {{- include "platform.security" 10070 | nindent 16 }}
+              env:
+                - {name: BUCKET, value: {{ $b.bucket | quote }}}
+                - {name: SITE, value: {{ $b.site | quote }}}
+                - {name: ENDPOINT, value: {{ $b.endpointHost | quote }}}
+                - {name: ADDRESS, value: {{ $b.endpointIPv4 | quote }}}
+                - {name: REGION, value: {{ $b.region | quote }}}
+                - name: AWS_ACCESS_KEY_ID
+                  valueFrom: {secretKeyRef: {name: {{ $b.credentialsSecret }}, key: access-key}}
+                - name: AWS_SECRET_ACCESS_KEY
+                  valueFrom: {secretKeyRef: {name: {{ $b.credentialsSecret }}, key: secret-key}}
+              resources:
+                requests: {cpu: 25m, memory: 64Mi}
+                limits: {cpu: "1", memory: 384Mi}
+              volumeMounts:
+                - {name: code, mountPath: /code, readOnly: true}
+                - {name: data, subPath: outbox, mountPath: /outbox, readOnly: true}
+                - {name: work, mountPath: /tmp}
+          volumes:
+            - {name: code, configMap: {name: {{ $name }}}}
+            - {name: data, persistentVolumeClaim: {claimName: {{ $name }}, readOnly: true}}
+            - {name: work, emptyDir: {medium: Memory, sizeLimit: 256Mi}}
+{{- end }}

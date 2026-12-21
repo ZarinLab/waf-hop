@@ -5,7 +5,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/rendered" "$work/trust"
 helm template edge chart/waf-hop --namespace inspection -f examples/values.yaml -f examples/platform.yaml \
-    -f examples/backup.yaml >"$work/rendered/platform.yaml"
+    -f examples/backup.yaml -f examples/tuning.yaml --set tuning.cilium=true >"$work/rendered/platform.yaml"
 python3 -B tests/test_platform.py
 printf '%s\n' '{"ksv0125":{"trusted_registries":["ghcr.io"]}}' >"$work/trust/data.json"
 trivy config --skip-check-update --config-data "$work/trust" --format json -o "$work/report.json" "$work/rendered"

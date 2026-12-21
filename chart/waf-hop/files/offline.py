@@ -152,6 +152,11 @@ def main():
     for key in links:
         del os.environ[key]
     configure()
+    if Path("/opt/observer/settings.py").is_file():
+        import sys
+        sys.path.insert(0, "/opt/observer")
+        import settings
+        settings.enable(CONF)
     (CONF / "agent_details.json").write_text(json.dumps(DETAILS))
     for name, section in policy.items():
         if name != "version":

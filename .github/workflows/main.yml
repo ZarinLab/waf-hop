@@ -59,7 +59,9 @@ jobs:
           scripts/install-trivy.sh
       - name: Scan and include the importable history archive and digest
         if: steps.candidate.outputs.tag
-        run: scripts/build-history.sh dist
+        run: |
+          scripts/build-history.sh dist
+          scripts/build-history.sh dist tuning
 
       - name: Publish checksummed assets from the verified revision
         if: steps.candidate.outputs.tag

@@ -23,6 +23,7 @@ compare_render() {
 compare_render --set offline.gatewayIPv4=10.0.0.42
 compare_render -f examples/values.yaml
 compare_render -f examples/site.yaml
+compare_render -f examples/values.yaml -f examples/platform.yaml -f examples/tuning.yaml
 compare_render -f examples/site.yaml --set ciliumDenyWorld=true
 compare_render --set offline.enabled=false
 compare_render -f examples/values.yaml -f examples/platform.yaml -f examples/backup.yaml
