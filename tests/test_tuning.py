@@ -2,22 +2,16 @@
 import json
 from pathlib import Path
 import runpy
-import subprocess
 import unittest
 import unittest.mock
 
-import yaml
+from test_platform import render as platform_render
 
 ROOT = Path("chart/waf-hop")
 
 
 def render(*flags, invalid=False):
-    cmd = ["helm", "template", "edge", str(ROOT), "-n", "inspection",
-           "-f", "examples/values.yaml", "-f", "examples/platform.yaml", "-f", "examples/tuning.yaml"]
-    result = subprocess.run(cmd + list(flags), capture_output=True, check=False)
-    if (result.returncode != 0) != invalid:
-        raise AssertionError((flags, result.stderr.decode()))
-    return {(item["kind"], item["metadata"]["name"]): item for item in yaml.safe_load_all(result.stdout)}
+    return platform_render("-f", "examples/tuning.yaml", *flags, reject=invalid)
 
 
 class Tuning(unittest.TestCase):
