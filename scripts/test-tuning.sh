@@ -18,8 +18,6 @@ docker run -d --platform linux/amd64 --network none --read-only --cap-drop ALL \
     --entrypoint sh "$image" -ec 'sleep 600' >/dev/null
 run() { docker exec "$name" "$@"; }
 tar cf - -C "$root" . | docker exec -i "$name" tar xf - -C /tmp
-run sh -ec 'mkdir -p "/learning/$TENANT/observer"
-  echo "[[$(date +%s),{\"example.org\":[280,0,0]}]]" > "/learning/$TENANT/observer/$TENANT.json"'
 for script in database engine; do
     docker exec -d "$name" sh "/tmp/$script.sh"
 done
@@ -27,6 +25,14 @@ for script in observer dashboard; do
     docker exec -d "$name" python3 -I "/tmp/$script.py"
 done
 url=http://127.0.0.1:9111/waf-learning/
+# A fresh install has no event table until the first collector window.
+for _ in {1..60}; do
+    if run grep -q 'Stale' /view/index.html 2>/dev/null; then break; fi
+    sleep 2
+done
+run grep -q 'Stale' /view/index.html
+run sh -ec 'mkdir -p "/learning/$TENANT/observer"
+  echo "[[$(date +%s),{\"example.org\":[280,0,0]}]]" > "/learning/$TENANT/observer/$TENANT.json"'
 for _ in {1..60}; do
     if run grep -q Kindergarten /view/index.html 2>/dev/null; then break; fi
     sleep 2

@@ -9,7 +9,7 @@ One chart installs two offline WAF replicas with the basic model and a local pre
 [Prepare your site values](docs/platform.md) and verify the [release files](https://github.com/ZarinLab/waf-hop/releases/latest), then run:
 
 ```sh
-helm install edge ./waf-hop-0.5.0.tgz -n inspection -f site.yaml --wait --timeout 15m
+helm install edge ./waf-hop-0.5.1.tgz -n inspection -f site.yaml --wait --timeout 15m
 ```
 
 Python is optional on the operator workstation. The [guided installer](docs/getting-started.md#install-on-premises) discovers the gateway and can import an advanced model. Test the private endpoint before switching traffic.
