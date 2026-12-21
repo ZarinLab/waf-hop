@@ -19,7 +19,7 @@ class Tuning(unittest.TestCase):
         for flag in ("tuning.enabled=false", "tuning.image=latest", "tuning.unknown=true",
                      "tuning.dashboard.viewerSHA256=", "tuning.dashboard.gatewayNamespace=",
                      "tuning.backup.recipient=", "tuning.backup.endpointIPv4=999.0.0.1",
-                     "platform.enabled=false", "offline.enabled=false"):
+                     "tuning.sourceClaim=other", "platform.enabled=false", "offline.enabled=false"):
             render("--set", flag, invalid=True)
 
     def test_access(self):
@@ -40,6 +40,16 @@ class Tuning(unittest.TestCase):
         self.assertEqual([m.get("subPath") for m in job["containers"][0]["volumeMounts"]
                           if m["name"] == "data" and m["readOnly"]], ["outbox"])
         self.assertNotIn(("Service", name), render("--set", "tuning.dashboard.enabled=false"))
+
+    def test_projection(self):
+        import subprocess
+        import yaml
+        output = subprocess.check_output(["helm", "template", "edge", str(ROOT), "-f", "examples/site.yaml",
+            "-f", "examples/tuning.yaml", "--set", "tuning.tenant=11111111-2222-4333-8444-555555555555,tuning.sourceClaim=projection"])
+        pod, = [obj["spec"]["template"]["spec"] for obj in yaml.safe_load_all(output)
+                if obj["kind"] == "Deployment" and obj["metadata"]["name"] == "edge-tuning"]
+        claim, = [v["persistentVolumeClaim"] for v in pod["volumes"] if v["name"] == "learning"]
+        self.assertEqual(claim, dict(claimName="projection", readOnly=True))
 
     def test_local_only(self):
         import tempfile

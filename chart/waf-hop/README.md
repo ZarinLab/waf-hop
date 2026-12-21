@@ -84,6 +84,7 @@ See the [integration requirements](https://github.com/ZarinLab/waf-hop/blob/main
 | `tuning.storageClass` | default | Database claim class. |
 | `tuning.size` | 4Gi | Dedicated database claim size. |
 | `tuning.tenant` | empty | Existing site tenant UUID. Leave empty for the bundled platform. |
+| `tuning.sourceClaim` | empty | Optional site-managed read-only projection of counters and processed confidence. |
 | `tuning.learningGroup` | 10002 | Group with read access to the learning files. |
 | `tuning.assets` | Any | Exact policy asset IDs to include. |
 | `tuning.cilium` | false | Additional explicit network denies using Cilium. |

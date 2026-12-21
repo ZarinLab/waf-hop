@@ -22,9 +22,10 @@
 {{- $claim := default (printf "%s-data" .Release.Name) $p.storage.existingClaim }}
 {{- $selector := dict "waf-hop-learning" .Release.Name "waf-hop-role" "storage" }}
 {{- if $s.enabled }}
-{{- $claim = $s.claim.metadata.name }}
+{{- $claim = default $s.claim.metadata.name $t.sourceClaim }}
 {{- $selector = $s.storage.selector }}
 {{- end }}
+{{- if and $t.sourceClaim (not $s.enabled) }}{{ fail "a projected source requires the site profile" }}{{ end }}
 {{- if eq $name $claim }}{{ fail "tuning must use its own database volume" }}{{ end }}
 {{- $files := .Files.Glob "tuning/*" }}
 ---

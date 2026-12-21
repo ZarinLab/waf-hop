@@ -78,6 +78,7 @@ tuning:
   storageClass: ""
   size: 4Gi
   tenant: ""  # Site profile only. The bundled platform supplies its own.
+  sourceClaim: ""  # Optional site projection, always mounted read-only.
   learningGroup: 10002
   assets: ["Any"]
   cilium: false
