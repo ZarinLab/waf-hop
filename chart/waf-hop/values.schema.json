@@ -825,6 +825,10 @@
         "metadata": {
           "$ref": "#/definitions/metadata"
         },
+        "includeCompanionDrain": {
+          "type": "boolean",
+          "enum": [true]
+        },
         "text": {
           "type": "object",
           "minProperties": 1,

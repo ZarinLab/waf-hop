@@ -34,6 +34,20 @@ DENY = ("--set", "ciliumDenyWorld=true")
 
 
 class Site(unittest.TestCase):
+    def test_companion_bundle(self):
+        flag = "site.bundles[0].includeCompanionDrain"
+        base = "site.bundles[0]."
+        key = "companion-drain.sh"
+        original = render(*SITE)["ConfigMap", "edge-settings"]["data"]
+        self.assertNotIn(key, original)
+        actual = render(*SITE, "--set", flag + "=true")["ConfigMap", "edge-settings"]["data"]
+        self.assertEqual(actual.pop(key), (ROOT / "chart/waf-hop/files" / key).read_text())
+        self.assertEqual(original, actual)
+        for source in ("text", "binary"):
+            render(*SITE, "--set", flag + "=true", "--set-string",
+                   base + source + r".companion-drain\.sh=bad", invalid=True)
+        render(*SITE, "--set-string", flag + "=yes", invalid=True)
+
     def test_roles(self):
         docs = render(*SITE)
         self.assertEqual(docs["ConfigMap", "edge-settings"]["data"]["routes.conf"],

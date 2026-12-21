@@ -53,7 +53,7 @@ class Chart(unittest.TestCase):
                     conf = docs["ConfigMap"]["data"]["nginx.conf"]
                     self.assertEqual(re.findall(r"worker_shutdown_timeout (.+);", conf), [f"{workers}s"])
                     self.assertEqual(hooks["agent"], ["sh", "-ec", f"sleep {withdraw + workers + 20}"])
-                    grace = withdraw + workers + 30
+                    grace = withdraw + workers + 50
                     self.assertEqual(pod["terminationGracePeriodSeconds"], grace)
                     self.assertGreaterEqual(deployment["minReadySeconds"], grace)
 

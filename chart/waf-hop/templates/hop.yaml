@@ -11,7 +11,7 @@
 {{- end -}}
 {{- $withdraw := int .Values.shutdown.endpointRemovalSeconds -}}
 {{- $agentWait := add $withdraw (int .Values.shutdown.workerTimeoutSeconds) 20 -}}
-{{- $grace := add $agentWait 10 -}}
+{{- $grace := add $agentWait 30 -}}
 {{- $pins := .Files.Get "files/images.json" | fromJson -}}
 {{- range $role := list "nginx" "agent" -}}
   {{- $image := index $.Values.images $role -}}
