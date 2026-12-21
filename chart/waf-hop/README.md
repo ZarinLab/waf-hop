@@ -86,6 +86,7 @@ See the [integration requirements](https://github.com/ZarinLab/waf-hop/blob/main
 | `tuning.tenant` | empty | Existing site tenant UUID. Leave empty for the bundled platform. |
 | `tuning.sourceClaim` | empty | Optional site-managed read-only projection of counters and processed confidence. |
 | `tuning.learningGroup` | 10002 | Group with read access to the learning files. |
+| `tuning.seLinuxLevel` | empty | Optional site-assigned SELinux categories shared only by the tuning workload and its uploader. |
 | `tuning.assets` | Any | Exact policy asset IDs to include. |
 | `tuning.cilium` | false | Additional explicit network denies using Cilium. |
 | `tuning.dashboard.enabled` | false | Serve a read-only view to the selected gateway. |

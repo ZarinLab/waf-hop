@@ -145,15 +145,14 @@ def main():
     files = http.server.HTTPServer(("127.0.0.1", 8091), Files)
     threading.Thread(target=files.serve_forever, daemon=True).start()
     cursor = STATE / "cursor.json"
-    first = True
     while True:
         try:
             changed, active = ingest(int(time.time()), json.loads(cursor.read_bytes()) if cursor.exists() else {})
-            if first or (changed and not list(STATE.glob("*.data"))):
+            # The engine creates its event table on first ingestion.
+            if changed and not list(STATE.glob("*.data")):
                 request("v2/process-table", [{"mgmtId": "*", "intelligenceId": "*"}])
                 time.sleep(4)
             render(active)
-            first = False
         except (KeyError, ValueError, OSError, TypeError, http.client.HTTPException):
             print("Local observations unavailable", flush=True)
         time.sleep(30)

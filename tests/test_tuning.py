@@ -15,6 +15,36 @@ def render(*flags, invalid=False):
 
 
 class Tuning(unittest.TestCase):
+    def test_storage_tenant(self):
+        send = runpy.run_path(str(ROOT / "tuning/collect.py"))["send"]
+        conn = unittest.mock.Mock()
+        response = conn.getresponse.return_value
+        response.status = 200
+        tenant = "aaaaaaaa-2222-4333-8444-555555555555"
+        agent = "11111111-2222-4333-8444-555555555555"
+        window = [[1234, {"example.org": [10, 1, 0]}]]
+        send(lambda: conn, tenant.upper(), agent, window)
+        conn.request.assert_called_once_with("PUT", f"/api/{tenant}/observer/{agent}.json",
+                                             json.dumps(window), {"Content-Type": "application/json",
+                                                                  "X-Tenant-Id": tenant})
+        response.status = 400
+        with self.assertRaises(ValueError):
+            send(lambda: conn, tenant, agent, window)
+        with self.assertRaises(ValueError):
+            send(lambda: conn, "bad", agent, window)
+        self.assertEqual(conn.close.call_count, 2)
+
+    def test_shared_volume_label(self):
+        level = "s0:c10,c123,c1001"
+        objects = render("--set-string", "tuning.seLinuxLevel=" + level.replace(",", r"\,"))
+        tune = objects["Deployment", "edge-tuning"]["spec"]
+        upload = objects["CronJob", "edge-tuning-upload"]["spec"]["jobTemplate"]["spec"]
+        for controller in (tune, upload):
+            context = controller["template"]["spec"]["securityContext"]
+            self.assertEqual(context["seLinuxOptions"], {"level": level})
+        for bad in ["s0", "unconfined_t", r"s0:c1\,c1", r"s0:c4\,c1024"]:
+            render("--set-string", "tuning.seLinuxLevel=" + bad, invalid=True)
+
     def test_guardrails(self):
         for flag in ("tuning.enabled=false", "tuning.image=latest", "tuning.unknown=true",
                      "tuning.dashboard.viewerSHA256=", "tuning.dashboard.gatewayNamespace=",

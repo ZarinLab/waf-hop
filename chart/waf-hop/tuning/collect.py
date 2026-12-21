@@ -28,19 +28,26 @@ def sample(workers):
     return {asset: value for asset, value in counts.items() if value[0] > 0}
 
 
+def send(peer, tenant, agent, recent):
+    tenant = str(uuid.UUID(tenant))
+    path = f"/api/{tenant}/observer/{uuid.UUID(agent)}.json"
+    with contextlib.closing(peer()) as conn:
+        conn.request("PUT", path, json.dumps(list(recent)), {
+            "Content-Type": "application/json", "X-Tenant-Id": tenant,
+        })
+        reply = conn.getresponse()
+        if reply.status != 200:
+            raise ValueError("storage refused counters")
+        reply.read(4096)
+
+
 def publish(peer, tenant, agent, workers):
-    path = f"/api/{uuid.UUID(tenant)}/observer/{uuid.UUID(agent)}.json"
     recent = collections.deque(maxlen=15)
     while True:
         time.sleep(60)
         try:
             recent.append([int(time.time()), sample(workers)])
-            with contextlib.closing(peer()) as conn:
-                conn.request("PUT", path, json.dumps(list(recent)), {"Content-Type": "application/json"})
-                reply = conn.getresponse()
-                if reply.status != 200:
-                    raise ValueError("storage refused counters")
-                reply.read(4096)
+            send(peer, tenant, agent, recent)
         except (ValueError, KeyError, OSError, TypeError, http.client.HTTPException):
             print("Learning counters unavailable", flush=True)
 
