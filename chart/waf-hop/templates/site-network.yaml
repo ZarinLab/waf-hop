@@ -1,0 +1,93 @@
+{{- $s := .Values.site }}
+{{- if and $s.enabled (eq $s.network.provider "kubernetes") }}
+{{- $net := $s.network }}
+{{- range $role := list "hop" "merger" "storage" }}
+{{- $w := index $s $role }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $w.name }}
+spec:
+  podSelector:
+    matchLabels: {{ $w.selector | toJson }}
+  {{- if eq $role "hop" }}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $net.gatewayNamespace }}
+          podSelector:
+            matchLabels: {{ $net.gatewayLabels | toJson }}
+      ports: [{protocol: TCP, port: {{ $net.gatewayPort }}}]
+    - to:
+        - podSelector:
+            matchLabels: {{ $s.merger.selector | toJson }}
+      ports: [{protocol: TCP, port: {{ (first $s.merger.tls.ports).containerPort }}}]
+  {{- else }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {{ $s.hop.selector | toJson }}
+        {{- if eq $role "storage" }}
+        - podSelector:
+            matchLabels: {{ $s.merger.selector | toJson }}
+        {{- end }}
+      ports: [{protocol: TCP, port: {{ (first $w.tls.ports).containerPort }}}]
+  egress:{{ if eq $role "storage" }} []{{ end }}
+  {{- end }}
+  {{- if ne $role "storage" }}
+    - to:
+        - podSelector:
+            matchLabels: {{ $s.storage.selector | toJson }}
+      ports: [{protocol: TCP, port: {{ (first $s.storage.tls.ports).containerPort }}}]
+  {{- end }}
+{{- end }}
+{{- with $s.backup }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .metadata.name }}
+spec:
+  podSelector:
+    matchLabels: {{ .podLabels | toJson }}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - ipBlock:
+            cidr: {{ required "specify the backup destination IPv4 address" $net.backupIPv4 }}/32
+      ports: [{protocol: TCP, port: 443}]
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+{{- end }}
+{{- end }}
+{{- if .Values.ciliumDenyWorld }}
+{{- if not .Values.offline.enabled }}{{ fail "Cilium world deny requires offline mode" }}{{ end }}
+{{- $selectors := dict "hop" (include "hop.labels" . | fromYaml) }}
+{{- if .Values.platform.enabled }}
+{{- $_ := set $selectors "learning" (dict "waf-hop-learning" .Release.Name) }}
+{{- end }}
+{{- if $s.enabled }}
+{{- $selectors = dict "hop" $s.hop.selector "merger" $s.merger.selector "storage" $s.storage.selector }}
+{{- end }}
+{{- range $role, $selector := $selectors }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ $.Release.Name }}-{{ $role }}-deny-world
+spec:
+  endpointSelector:
+    matchLabels: {{ $selector | toJson }}
+  egressDeny:
+    - toEntities: [world]
+{{- end }}
+{{- end }}

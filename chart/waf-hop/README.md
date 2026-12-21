@@ -1,6 +1,6 @@
 # WAF Hop chart reference
 
-This chart exposes one hostname through a private HTTPS Service. It requires Kubernetes 1.27 or later and Linux amd64 nodes. The minimum version comes from the chart metadata. Live compatibility still needs verification.
+By default this chart exposes one hostname through a private HTTPS Service. It requires Kubernetes 1.27 or later and Linux amd64 nodes. The minimum version comes from the chart metadata. Live compatibility still needs verification.
 
 Use one private downstream HTTP Service. For an Ingress controller, select the Service that receives traffic for your `Ingress` rules. For a Gateway API implementation, select the data-plane Service for the `Gateway` listener attached to your `HTTPRoute` resources. In both cases the `gateway.*` settings refer to that Service. Route configuration stays with the controller.
 
@@ -10,6 +10,8 @@ Helm merges overrides with the defaults in `values.yaml`. The chart rejects unkn
 
 | Key | Default | Meaning |
 | --- | --- | --- |
+| `ciliumDenyWorld` | `false` | Add Cilium world egress denies for offline inspection and managed peers. Requires Cilium. |
+| `site.enabled` | `false` | Render a complete [operator-supplied offline profile](https://github.com/ZarinLab/waf-hop/blob/main/docs/site.md) instead of the bundled runtime. |
 | `host` | `app.example.invalid` | Lowercase DNS hostname. Use the same name for TLS, the Host header, the gateway listener and the route. Wildcards are rejected. |
 | `tlsSecret` | `app-tls` | Secret in the release namespace containing `tls.crt` with the full chain and `tls.key`. Only NGINX mounts it. |
 | `trustBundle` | `""` | Optional ConfigMap in the release namespace. Its `ca.crt` supplements the system trust roots for the agent’s local HTTPS checks only. Never include a private key. |

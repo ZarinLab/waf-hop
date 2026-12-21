@@ -1,3 +1,4 @@
+{{- if not .Values.site.enabled -}}
 {{- $l := .Values.localLearning -}}
 {{- $p := .Values.platform -}}
 {{- if and $p.backup.enabled (gt (len .Release.Name) 45) -}}
@@ -61,3 +62,4 @@ data:
     {{- .Files.Get "files/policy.yaml" | nindent 4 }}
   __hop_allow.txt: "ok"
   __hop_block.txt: "unexpected"
+{{- end }}
