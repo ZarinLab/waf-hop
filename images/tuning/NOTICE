@@ -1,5 +1,6 @@
 Includes open-appsec SmartSync Tuning under Apache-2.0.
 Source https://github.com/openappsec/smartsync-tuning/tree/f34974545ab016222b7b791f40eec335c9796894
 Changes by ZarinLab update build dependencies, remove database connection
-string logging and bind the upstream HTTP interface to loopback.
+string logging, release database connections after each operation
+and bind the upstream HTTP interface to loopback.
 The scoring and recommendation algorithms are unchanged.

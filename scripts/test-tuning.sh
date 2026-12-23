@@ -43,6 +43,30 @@ auth=(-H X-GW-Sub:abc -H "X-GW-Email:$reader")
 [[ $(run curl -sS -o /dev/null -w '%{http_code}' "${auth[@]}" -H X-GW-Email:extra "$url") == 403 ]]
 [[ $(run curl -sS -o /dev/null -w '%{http_code}' "${auth[@]}" -X PUT "$url") == 501 ]]
 run curl -fsS "${auth[@]}" "$url" | grep -q '<td>Kindergarten</td><td>280</td>'
+# Exercise more reads and writes than PostgreSQL has connection slots.
+# Zero-count events preserve the expected total in the restore check.
+docker exec -i "$name" python3 -IB - <<'PYTHON'
+import datetime
+import os
+import sys
+
+sys.path.insert(0, "/tmp")
+from observer import request
+
+for _ in range(60):
+    event = {
+        "eventTime": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000"),
+        "eventName": "WAAP telemetry",
+        "eventSource": {"agentId": os.environ["TENANT"], "assetId": "example.org"},
+        "eventData": dict(logIndex=1, reservedNgenA=0, reservedNgenI=0, reservedNgenJ=0),
+    }
+    request("v1/agents/events", {"tenantId": "local", "log": event})
+    request("v2/assets/example.org/statistics")["statistics"]
+PYTHON
+idle=$(run psql -XAt -h /tmp -U postgres -d postgres -c \
+    "SELECT count(*) FROM pg_stat_activity WHERE usename='tuning'
+        AND state_change < now() - interval '1 second' AND state LIKE 'idle%'")
+[[ "$idle" == 0 ]]
 run sh -ec '
   age-keygen -o /tmp/key 2>/dev/null
   RECIPIENT=$(age-keygen -y /tmp/key) sh /tmp/snapshot.sh once
