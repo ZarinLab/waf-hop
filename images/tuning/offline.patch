@@ -179,10 +179,62 @@ index a16bbb9..670adfc 100644
 -		server.Addr = ":" + strconv.Itoa(port)
 +		server.Addr = "127.0.0.1:" + strconv.Itoa(port)
 diff --git a/internal/pkg/query/datatube.go b/internal/pkg/query/datatube.go
-index 6937d99..7103775 100644
+index 6937d99..2c30e7c 100644
 --- a/internal/pkg/query/datatube.go
 +++ b/internal/pkg/query/datatube.go
-@@ -125 +124,0 @@ func NewAdapter(ctx context.Context, c Configuration, g GenQueries, driver drive
+@@ -125,2 +124,0 @@ func NewAdapter(ctx context.Context, c Configuration, g GenQueries, driver drive
 -	log.WithContext(ctx).Infof("db name: %s", dbName)
-@@ -744 +742,0 @@ func (qa *Adapter) InsertLog(ctx context.Context, message *models.AgentMessage)
+-
+@@ -321,0 +320 @@ func (qa *Adapter) GetNumOfRequests(ctx context.Context, tenantID string) (int64
++	defer conn.Close()
+@@ -326,0 +326 @@ func (qa *Adapter) GetNumOfRequests(ctx context.Context, tenantID string) (int64
++	defer query.Close()
+@@ -335,0 +336 @@ func (qa *Adapter) GetNumOfRequests(ctx context.Context, tenantID string) (int64
++	defer r.Close()
+@@ -460,0 +462,14 @@ func unionAttackTypes(types []string) []string {
++// queryRows keeps the statement and connection alive until the caller
++// finishes reading. Close in reverse order, including after a partial read.
++type queryRows struct {
++	driver.Rows
++	stmt driver.Stmt
++	conn driver.Conn
++}
++
++func (r *queryRows) Close() error {
++	defer r.conn.Close()
++	defer r.stmt.Close()
++	return r.Rows.Close()
++}
++
+@@ -462 +477 @@ func (qa *Adapter) runQuery(
+-	ctx context.Context, q string) (driver.Rows, error) {
++	ctx context.Context, q string) (result driver.Rows, err error) {
+@@ -469,0 +485,7 @@ func (qa *Adapter) runQuery(
++	// On success ownership passes to queryRows. Any earlier return must
++	// release what was opened, including failed prepares and retries.
++	defer func() {
++		if result == nil {
++			conn.Close()
++		}
++	}()
+@@ -473,0 +496,5 @@ func (qa *Adapter) runQuery(
++	defer func() {
++		if result == nil {
++			query.Close()
++		}
++	}()
+@@ -519 +546 @@ func (qa *Adapter) runQuery(
+-	return rows, nil
++	return &queryRows{Rows: rows, stmt: query, conn: conn}, nil
+@@ -535,0 +563 @@ func (qa *Adapter) queryLogsRaw(ctx context.Context, q string) (models.Logs, err
++	defer rowIt.Close()
+@@ -568,0 +597 @@ func (qa *Adapter) queryLogs(
++	defer rowIt.Close()
+@@ -744 +772,0 @@ func (qa *Adapter) InsertLog(ctx context.Context, message *models.AgentMessage)
 -	log.WithContext(ctx).Infof("insert statement: %v, db name: %s", stmtStr, qa.dbName)
+@@ -756,0 +785 @@ func (qa *Adapter) InsertLog(ctx context.Context, message *models.AgentMessage)
++	defer conn.Close()
+@@ -779,0 +809 @@ func executeStmt(ctx context.Context, conn driver.Conn, stmtStr string, args []d
++	defer stmt.Close()
+@@ -876,0 +907 @@ func (qa *Adapter) createDB(ctx context.Context) error {
++	defer conn.Close()
