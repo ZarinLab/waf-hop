@@ -26,7 +26,7 @@ def configure(directory):
 
 
 def matches(config):
-    expected = {key: value for _, key, value in BUDGETS}
+    expected = {field: value for _, field, value in BUDGETS}
     expected.update(is_fail_open_mode_enabled=0, is_fail_open_mode_hold_enabled=0,
                     nginx_inspection_mode=0, is_async_mode_enabled=0, min_retries_for_verdict=3)
     return all(type(config.get(key)) is int and config[key] == value
