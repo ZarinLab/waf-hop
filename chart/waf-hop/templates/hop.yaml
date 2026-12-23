@@ -238,7 +238,7 @@ spec:
             {{- end }}
             - {name: runtime, mountPath: /opt/hop/check.py, subPath: check.py, readOnly: true}
             {{- if .Values.offline.enabled }}
-            {{- range $file := list "offline.py" "offline.json" }}
+            {{- range $file := list "offline.py" "offline.json" "inspection.py" }}
             - {name: runtime, mountPath: /opt/hop/{{ $file }}, subPath: {{ $file }}, readOnly: true}
             {{- end }}
             {{- end }}
@@ -305,6 +305,7 @@ spec:
               - {key: peers.json, path: peers.json}
               - {key: relay.py, path: relay.py}
               {{- end }}
+              - {key: inspection.py, path: inspection.py}
               - {key: offline.py, path: offline.py}
               - {key: offline.json, path: offline.json}
               {{- end }}

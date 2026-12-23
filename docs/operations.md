@@ -137,3 +137,28 @@ node budget and the gateway's own drain settings separately.
 2. Preserve healthy replicas, policies, certificates and learning volumes. A fresh rollback pod may hit the same registration or capacity failure as the failed upgrade. Resolve that dependency before replacing healthy pods.
 3. Restore the previous reviewed configuration, image digests, trust references and routes. Confirm each replacement qualifies before proceeding. Keep the learning store intact. Investigate compatibility separately on a restored copy.
 4. Repeat the acceptance checks, including learning and event delivery. Remove temporary lab resources only after confirming no traffic or storage depends on them.
+
+### Offline inspection deadlines
+
+The offline agent checks the effective attachment settings before admitting
+traffic. Both fail-open switches must be off. A legitimate request can
+receive a plain 403 when inspection runs out of time, even without a policy
+block event. Check the attachment and handler timings alongside policy logs.
+
+| Request stage | Budget |
+| --- | ---: |
+| Header worker | 750 ms |
+| Body worker per invocation | 1,000 ms |
+| Verdict poll interval | 350 ms |
+| Cumulative request inspection | 30 s |
+
+Three polls at the previous 50 ms interval could expire after 150 ms even
+when the outer worker had more time. The vendor setting named
+`Fail Open timeout msec` controls polling. It does not enable fail-open.
+The cumulative budget measures time in inspection hooks, not wall time
+spent uploading. Response deadlines and application body limits are unchanged.
+
+Before rollout, compare small requests under concurrent load, verify large
+multipart transfers by checksum, and confirm known policy blocks still
+produce events. Longer waits can increase latency on a busy worker. Monitor
+403s and tail latency, and roll back to the previous chart on regression.

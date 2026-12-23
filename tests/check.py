@@ -251,6 +251,31 @@ class Chart(unittest.TestCase):
                     offline.load_policy()
                 path.write_bytes(original)
 
+    def test_offline_inspection_limits(self):
+        data = render("--set", "offline.gatewayIPv4=10.0.0.42")["ConfigMap"]["data"]
+        self.assertNotIn("inspection.py", render("--set", "offline.enabled=false")["ConfigMap"]["data"])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            helper = root / "inspection.py"
+            helper.write_text(data["inspection.py"])
+            spec = importlib.util.spec_from_file_location("inspection", helper)
+            limits = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(limits)
+            settings = root / "cp-nano-http-transaction-handler-conf.json"
+            settings.write_text('{"HTTP manager":{"Fail Open Mode state":[{"value":true}],"other":123}}')
+            limits.configure(root)
+            manager = json.loads(settings.read_bytes())["HTTP manager"]
+            self.assertEqual(manager["other"], 123)
+            self.assertIs(manager["Fail Open Mode state"][0]["value"], False)
+            actual = dict(fail_open_timeout=350, req_header_thread_timeout_msec=750, req_body_thread_timeout_msec=1000,
+                          req_proccessing_timeout_msec=30000, is_fail_open_mode_enabled=0,
+                          is_fail_open_mode_hold_enabled=0, nginx_inspection_mode=0, is_async_mode_enabled=0, min_retries_for_verdict=3)
+            self.assertTrue(limits.matches(actual))
+            for key in actual:
+                self.assertFalse(limits.matches({k: v for k, v in actual.items() if k != key}))
+                for value in (1, False, str(actual[key]), float(actual[key])):
+                    self.assertFalse(limits.matches({**actual, key: value}))
+
     def test_disconnected_invalid(self):
         for address in ("", "1.1.1.1", "169.254.169.254", "10.0.0.999", "10.1.1.1:80",
                         "10.0.0.1;return 200", "127.0.0.1", "172.32.0.1", "::1", "backend.local"):

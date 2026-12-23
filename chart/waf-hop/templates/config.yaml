@@ -53,6 +53,8 @@ data:
   check.py: |
     {{- .Files.Get "files/check.py" | nindent 4 }}
   {{- if .Values.offline.enabled }}
+  inspection.py: |
+    {{- .Files.Get "files/inspection.py" | nindent 4 }}
   offline.py: |
     {{- .Files.Get "files/offline.py" | nindent 4 }}
   offline.json: |
