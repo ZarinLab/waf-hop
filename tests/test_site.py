@@ -34,6 +34,19 @@ DENY = ("--set", "ciliumDenyWorld=true")
 
 
 class Site(unittest.TestCase):
+    def test_inspection_bundle(self):
+        flag = "site.bundles[0].includeInspection"
+        key = "inspection.py"
+        original = render(*SITE)["ConfigMap", "edge-settings"]["data"]
+        self.assertNotIn(key, original)
+        data = render(*SITE, "--set", flag + "=true")["ConfigMap", "edge-settings"]["data"]
+        self.assertEqual(data.pop(key), (ROOT / "chart/waf-hop/files" / key).read_text())
+        self.assertEqual(original, data)
+        for source in ("text", "binary"):
+            render(*SITE, "--set", flag + "=true", "--set-string",
+                   "site.bundles[0]." + source + r".inspection\.py=bad", invalid=True)
+        render(*SITE, "--set-string", flag + "=yes", invalid=True)
+
     def test_companion_bundle(self):
         flag = "site.bundles[0].includeCompanionDrain"
         base = "site.bundles[0]."

@@ -3,7 +3,13 @@ import gzip
 import hashlib
 import json
 import os
+import sys
 from pathlib import Path
+
+# The isolated interpreter skips the script directory. Load only the
+# sibling module from the same read-only configuration volume.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import inspection
 
 CONF = Path("/etc/cp/conf")
 WD = Path("/etc/cp/watchdog")
@@ -101,8 +107,7 @@ def installed():
     allowed = set(SERVICES + ["/etc/cp/HttpTransactionHandler/cp-nano-http-transaction-handler"])
     if any(set((WD / name).read_text().splitlines()) - allowed for name in LISTS[1:]):
         return False
-    config = json.loads(Path("/dev/shm/cp_nano_http_attachment_conf").read_bytes())
-    if any(config.get(key) != 0 for key in ("is_fail_open_mode_enabled", "is_fail_open_mode_hold_enabled")):
+    if not inspection.verified():
         return False
     return all(json.loads((CONF / name / (name + ".policy")).read_bytes()) == section
                for name, section in policy.items() if name != "version")
@@ -126,6 +131,7 @@ def configure():
                     "NGINX registration thread timeout msec": [{"value": 1000}],
                 })
         path.write_text(json.dumps(config))
+    inspection.configure(CONF)
 
 
 def main():

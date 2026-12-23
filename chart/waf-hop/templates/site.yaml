@@ -18,6 +18,12 @@ metadata: {{ $bundle.metadata | toJson }}
 {{- end }}
 {{- $_ := set $text "companion-drain.sh" (required "missing companion hook" ($.Files.Get "files/companion-drain.sh")) }}
 {{- end }}
+{{- if $bundle.includeInspection }}
+{{- if or (hasKey $text "inspection.py") (hasKey (default dict $bundle.binary) "inspection.py") }}
+{{- fail "inspection.py is reserved when includeInspection is enabled" }}
+{{- end }}
+{{- $_ := set $text "inspection.py" (required "missing inspection helper" ($.Files.Get "files/inspection.py")) }}
+{{- end }}
 {{- with $text }}
 data: {{ . | toJson }}
 {{- end }}

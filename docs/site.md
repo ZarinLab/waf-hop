@@ -112,3 +112,14 @@ process to exit before the pod deadline. Listeners, owned sockets,
 incoming data and unreadable tables still hold the hook. The kubelet
 can force termination at the deadline. Treat any warning or unacknowledged
 output as a failed handoff. Verify delivery at the client before proceeding.
+
+### Request inspection limits
+
+For a custom offline bootstrap, set `includeInspection: true` on a
+`site.bundles` entry. Mount the directory read-only on the agent and
+import its `inspection.py` from a trusted path. Call
+`inspection.configure(Path("/etc/cp/conf"))` after local configuration
+and before starting the handler. Require `inspection.verified()` on
+startup and every readiness check. Treat missing or malformed configuration
+as unready. See [inspection deadlines](operations.md#offline-inspection-deadlines)
+for the pinned settings. The standard offline profile does this automatically.
