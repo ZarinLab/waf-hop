@@ -11,13 +11,13 @@ PENDING = "0: 00000000:20FB 00000000:0001 04 00010000:00000000 01:00000001 0 100
 
 
 class Drain(unittest.TestCase):
-    def run_hook(self, rows, *, ipv6=False, remove=False, transition=""):
+    def run_hook(self, rows, *, ipv6=False, remove=False, transition="", other_rows=""):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             for table in ("tcp", "tcp6"):
                 if remove and table == "tcp6":
                     continue
-                data = rows if (table == "tcp6") == ipv6 else ""
+                data = rows if (table == "tcp6") == ipv6 else other_rows
                 (root / table).write_text(HEADER + data)
             script = SCRIPT.read_text().replace("/proc/net/", "").replace(
                 "/proc/uptime", "uptime").replace("/dev/termination-log", "warning")
@@ -46,6 +46,19 @@ wait_for_proxy '20FB 0050' '0200007F:0050' 4 6
             row = PENDING.replace("00000000:", "0" * 32 + ":") if ipv6 else PENDING
             self.assertEqual(self.run_hook(row, ipv6=ipv6),
                              (0, 6, "WAF drain incomplete, orphaned TCP output unacknowledged"))
+
+    def test_concurrent_orphans_and_one_live_client(self):
+        pending = "".join(
+            f"{i}: 00000000:20FB 00000000:{i+1:04X} 04 {256+i:08X}:00000000 01:00000001 0 100 0 0\n"
+            for i in range(8)
+        )
+        active = f"0: {'0'*32}:20FB {'0'*32}:0009 01 00000000:00000001 00:00000000 0 100 0 42\n"
+        warning = "WAF drain incomplete, orphaned TCP output unacknowledged"
+        self.assertEqual(self.run_hook(pending), (0, 6, warning))
+        self.assertEqual(self.run_hook(pending, other_rows=active)[:2], (9, 11))
+        # The last client closes after the limit. Require three fresh orphan-only samples.
+        close = 'if [ "$t" = 7 ]; then sed 1q tcp6 > tmp && mv tmp tcp6; fi'
+        self.assertEqual(self.run_hook(pending, other_rows=active, transition=close), (0, 9, warning))
 
     def test_busy_cannot_expire(self):
         for row in (PENDING.replace("100 0 0", "100 0 9"), PENDING.replace("04 ", "01 "),

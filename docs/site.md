@@ -113,6 +113,13 @@ incoming data and unreadable tables still hold the hook. The kubelet
 can force termination at the deadline. Treat any warning or unacknowledged
 output as a failed handoff. Verify delivery at the client before proceeding.
 
+When upgrading a custom site, check that every companion actually sources
+the installed helper. An older inline loop will keep its original behavior.
+Test with concurrent slow responses and a live stream. One active client
+on either IP family must keep the hook waiting even when all other sockets
+have only unacknowledged output. Test a stalled client separately and
+check both termination messages and exit codes.
+
 ### Request inspection limits
 
 For a custom offline bootstrap, set `includeInspection: true` on a
