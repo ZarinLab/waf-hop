@@ -151,7 +151,7 @@ def layout(slug, title, description, body, headings):
 <nav class="toc" aria-label="On this page"><b>On this page</b>{contents}<a href="#content">Back to top ↑</a></nav></div>'''
     return f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title} · Shieldwarden</title><meta name="description" content="{description}">
+<title>{title} · ShieldWarden</title><meta name="description" content="{description}">
 <link rel="icon" href="../brand/shieldwarden.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../site.css"><link rel="stylesheet" href="../guides.css">
 <script defer src="../guides.js"></script></head><body>{chrome}{content}{footer}'''
@@ -174,7 +174,7 @@ def build(out):
         shutil.copy(Path("examples") / filename, out / "examples")
     (out / "search.json").write_text(json.dumps(index))
     (out / "guides").mkdir()
-    (out / "guides/index.html").write_text(layout("guides", "Shieldwarden guides",
+    (out / "guides/index.html").write_text(layout("guides", "ShieldWarden guides",
         "Start with the request path, install a test route or jump straight to the Helm settings.", catalog(), []))
     validate(out)
 

@@ -1,8 +1,8 @@
-<a href="https://zarinlab.github.io/shieldwarden/"><img src="docs/brand/shieldwarden.svg" alt="Shieldwarden" width="72" height="72"></a>
+<a href="https://zarinlab.github.io/shieldwarden/"><img src="docs/brand/shieldwarden-logo.svg" alt="ShieldWarden" width="360"></a>
 
-# Shieldwarden WAF for Kubernetes
+# ShieldWarden WAF for Kubernetes
 
-Shieldwarden is a web application firewall by ZarinLab. It inspects HTTPS traffic before it reaches your **Ingress controller** or **Gateway API** data plane. It combines NGINX with open-appsec machine learning to enforce a local policy. Inspection runs offline by default, without cloud registration.
+ShieldWarden is a web application firewall by ZarinLab. It inspects HTTPS traffic before it reaches your **Ingress controller** or **Gateway API** data plane. It combines NGINX with open-appsec machine learning to enforce a local policy. Inspection runs offline by default, without cloud registration.
 
 [Website](https://zarinlab.github.io/shieldwarden/) · [Guides](https://zarinlab.github.io/shieldwarden/guides/) · [Get started](https://zarinlab.github.io/shieldwarden/getting-started/) · [Architecture](https://zarinlab.github.io/shieldwarden/architecture/) · [Chart reference](https://zarinlab.github.io/shieldwarden/configuration/) · [Releases](https://github.com/ZarinLab/shieldwarden/releases/latest)
 

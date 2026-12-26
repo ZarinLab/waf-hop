@@ -1,8 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-labelledby="title">
-  <title id="title">Shieldwarden</title>
+  <title id="title">ShieldWarden</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .sky { stop-color: #49baff }
+      .blue { stop-color: #5d85ff }
+      .violet { stop-color: #a384ff }
+    }
+  </style>
   <defs>
     <linearGradient id="ribbon" x1="12" y1="14" x2="100" y2="96" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#087aff"/><stop offset=".53" stop-color="#2138f2"/><stop offset="1" stop-color="#5821de"/>
+      <stop class="sky" stop-color="#087aff"/><stop offset=".53" class="blue" stop-color="#3155ed"/><stop offset="1" class="violet" stop-color="#6941ed"/>
     </linearGradient>
     <linearGradient id="fold" x1="48" y1="61" x2="28" y2="79" gradientUnits="userSpaceOnUse">
       <stop stop-color="#101291" stop-opacity="0"/><stop offset="1" stop-color="#090482" stop-opacity=".76"/>
