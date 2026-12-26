@@ -11,7 +11,7 @@ Helm merges overrides with the defaults in `values.yaml`. The chart rejects unkn
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `ciliumDenyWorld` | `false` | Add Cilium world egress denies for offline inspection and managed peers. Requires Cilium. |
-| `site.enabled` | `false` | Render a complete [operator-supplied offline profile](https://github.com/ZarinLab/waf-hop/blob/main/docs/site.md) instead of the bundled runtime. |
+| `site.enabled` | `false` | Render a complete [operator-supplied offline profile](https://github.com/ZarinLab/shieldwarden/blob/main/docs/site.md) instead of the bundled runtime. |
 | `host` | `app.example.invalid` | Lowercase DNS hostname. Use the same name for TLS, the Host header, the gateway listener and the route. Wildcards are rejected. |
 | `tlsSecret` | `app-tls` | Secret in the release namespace containing `tls.crt` with the full chain and `tls.key`. Only NGINX mounts it. |
 | `trustBundle` | `""` | Optional ConfigMap in the release namespace. Its `ca.crt` supplements the system trust roots for the agent’s local HTTPS checks only. Never include a private key. |
@@ -70,11 +70,11 @@ Use the paired Shieldwarden runtime images. The agent requires a preinstalled en
 | Storage | Pod group 10003 grants access to shared memory and readiness files. Only NGINX mounts the read-only TLS Secret (0440). Kubernetes service account token automounting is disabled. Agent configuration, data and logs are pod-local. Hybrid learning storage must outlive pods. |
 | Rollout | The template hashes the generated ConfigMap. Use new names when rotating an external certificate or CA bundle. Their contents are outside that hash. |
 
-The proxy reserves `/__hop_block.txt` and `/__hop_allow.txt` for loopback checks. Do not reuse these paths in application routes. Hybrid mode creates no network policies. See the [offline guide](https://github.com/ZarinLab/waf-hop/blob/main/OFFLINE.md) for the egress policy, cold-start procedure and limitations. Review the [example](https://github.com/ZarinLab/waf-hop/tree/main/examples) before connecting a gateway.
+The proxy reserves `/__hop_block.txt` and `/__hop_allow.txt` for loopback checks. Do not reuse these paths in application routes. Hybrid mode creates no network policies. See the [offline guide](https://github.com/ZarinLab/shieldwarden/blob/main/OFFLINE.md) for the egress policy, cold-start procedure and limitations. Review the [example](https://github.com/ZarinLab/shieldwarden/tree/main/examples) before connecting a gateway.
 
 ## Optional standalone tuning
 
-See the [integration requirements](https://github.com/ZarinLab/waf-hop/blob/main/docs/tuning.md) before enabling collection or routing the dashboard.
+See the [integration requirements](https://github.com/ZarinLab/shieldwarden/blob/main/docs/tuning.md) before enabling collection or routing the dashboard.
 
 | Setting | Default | Purpose |
 | --- | --- | --- |

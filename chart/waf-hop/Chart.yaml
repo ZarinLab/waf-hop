@@ -1,10 +1,10 @@
 apiVersion: v2
 name: waf-hop
 description: Shieldwarden is a Kubernetes WAF for Ingress and Gateway API powered by open-appsec. Inspection runs offline by default.
-home: https://zarinlab.github.io/waf-hop/
-icon: https://zarinlab.github.io/waf-hop/brand/shieldwarden.png
+home: https://zarinlab.github.io/shieldwarden/
+icon: https://zarinlab.github.io/shieldwarden/brand/shieldwarden.png
 sources:
-  - https://github.com/ZarinLab/waf-hop
+  - https://github.com/ZarinLab/shieldwarden
 keywords:
   - waf
   - open-appsec

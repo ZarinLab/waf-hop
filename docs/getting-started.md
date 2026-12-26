@@ -10,7 +10,7 @@ Use the installer for a **new offline release** on Kubernetes 1.27 or later. It 
 
 Before starting, prepare the [lab prerequisites](#what-you-need-for-a-lab). In particular, have two eligible Linux amd64 nodes, a dedicated namespace, a matching TLS Secret, enforced network isolation and a working HTTP route behind a private ClusterIP Service. Restrict ingress at the gateway and backend. Review the [security guidance](../SECURITY.md#before-deployment). The bundled policy can block real requests.
 
-1. Get all files including `install.py`, `waf-hop-0.5.4.tgz` and `SHA256SUMS` from the [same release](https://github.com/ZarinLab/waf-hop/releases/latest). Put only these files in a fresh directory. Verify the release source and run `sha256sum -c SHA256SUMS` there. On macOS use `shasum -a 256 -c SHA256SUMS`. From a reviewed source checkout, use `python3 tools/install.py` instead.
+1. Get all files including `install.py`, `waf-hop-0.5.4.tgz` and `SHA256SUMS` from the [same release](https://github.com/ZarinLab/shieldwarden/releases/latest). Put only these files in a fresh directory. Verify the release source and run `sha256sum -c SHA256SUMS` there. On macOS use `shasum -a 256 -c SHA256SUMS`. From a reviewed source checkout, use `python3 tools/install.py` instead.
 2. Preload both pinned images on each eligible node for a [disconnected installation](../OFFLINE.md#prepare-a-disconnected-lab). On connected nodes, add `--pull-images` to allow kubelet to fetch missing images from GHCR. This leaves pod egress unchanged.
 3. Replace the example values below. Set `--gateway` to the **namespace/Service** for the controller or gateway data plane. Use `--port` for its HTTP Service port (default 80) and `--ca` for a private CA ConfigMap. Omit `--apply` for a read-only preview.
 
@@ -48,7 +48,7 @@ helm template edge chart/waf-hop --namespace inspection -f examples/values.yaml
 
 Look for five resources named `hop-edge` in `inspection`. The Service sends TCP 443 to NGINX on 8443. The Deployment runs two replicas. A ConfigMap supplies the policy and proxy configuration. A PodDisruptionBudget limits voluntary disruption. The NetworkPolicy restricts pod egress.
 
-**Do not apply this example.** Its hostname, Service name and private IP are placeholders. To use a [released archive](https://github.com/ZarinLab/waf-hop/releases/latest), verify its SHA-256 checksum against the release and substitute the path to the local `.tgz` for `chart/waf-hop`.
+**Do not apply this example.** Its hostname, Service name and private IP are placeholders. To use a [released archive](https://github.com/ZarinLab/shieldwarden/releases/latest), verify its SHA-256 checksum against the release and substitute the path to the local `.tgz` for `chart/waf-hop`.
 
 ## What you need for a lab
 

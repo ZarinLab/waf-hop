@@ -29,7 +29,7 @@ RUN --network=none chgrp -Rh 10001 /etc/cp /opt/seed /usr/lib/cpnano && \
 # must never invoke the upstream registration entrypoint.
 FROM scratch
 COPY --from=agent / /
-LABEL org.opencontainers.image.source="https://github.com/ZarinLab/waf-hop" \
+LABEL org.opencontainers.image.source="https://github.com/ZarinLab/shieldwarden" \
       org.opencontainers.image.base.name="ghcr.io/openappsec/agent" \
       org.opencontainers.image.base.digest="sha256:e8f2ef2b33a6d96ad22a3289bceb44e5364d25691e82a8d881f682c3f015433a"
 ENV IMAGE_VERSION=1.1.38 OPENAPPSEC_NANO_AGENT=TRUE
