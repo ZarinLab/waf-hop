@@ -12,7 +12,7 @@ jobs:
     uses: ./.github/workflows/security.yml
   release:
     needs: [verify, security]
-    if: github.repository == 'ZarinLab/waf-hop' && github.ref == 'refs/heads/main' && github.ref_protected
+    if: github.repository == 'ZarinLab/shieldwarden' && github.repository_id == '1499662638' && github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     concurrency: stable-release

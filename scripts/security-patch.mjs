@@ -112,7 +112,7 @@ export async function candidate(event, get) {
   if (diff.merge_base_commit.sha !== base || diff.commits.length !== 1 ||
       diff.commits[0].sha !== sha || !bot(diff.commits[0].author) ||
       !diff.commits[0].commit.verification.verified || diff.files.length !== pr.changed_files) return;
-  const build = repo.endsWith('/waf-hop') ? 'inspection' : 'build';
+  const build = repo.endsWith('/shieldwarden') ? 'inspection' : 'build';
   if (!await securityFix(await dependency(diff.files, build, get), get)) return;
   if (await green(api, sha, build)) return number;
 }

@@ -12,7 +12,7 @@ function edit(filename, before, after) {
 }
 
 function fixture(waf = false) {
-  const repo = { full_name: waf ? 'ZarinLab/waf-hop' : 'ZarinLab/smartsync' };
+  const repo = { full_name: waf ? 'ZarinLab/shieldwarden' : 'ZarinLab/smartsync' };
   const build = waf ? 'inspection' : 'build';
   const ok = { status: 'completed', conclusion: 'success' };
   const run = { ...ok, event: 'pull_request', head_repository: repo, head_sha: sha, head_branch: 'dependabot/test' };

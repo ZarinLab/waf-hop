@@ -10,7 +10,7 @@ ARG TARGETARCH
 RUN --network=none GOARCH=$TARGETARCH go build -mod=readonly -trimpath -ldflags="-s -w" -o /out/tuning ./cmd/server
 
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
-LABEL org.opencontainers.image.source="https://github.com/ZarinLab/waf-hop"
+LABEL org.opencontainers.image.source="https://github.com/ZarinLab/shieldwarden"
 RUN apk upgrade --no-cache && apk add --no-cache python3 postgresql17 postgresql17-client age curl ca-certificates
 COPY --from=compiler /src/LICENSE /licenses/openappsec-smartsync-tuning
 COPY --from=compiler /out/tuning /usr/local/bin/tuning

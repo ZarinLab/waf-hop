@@ -12,7 +12,7 @@ COPY build-attachment.sh /tmp/
 RUN --network=none sh /tmp/build-attachment.sh
 
 FROM runtime
-LABEL org.opencontainers.image.source="https://github.com/ZarinLab/waf-hop" \
+LABEL org.opencontainers.image.source="https://github.com/ZarinLab/shieldwarden" \
       org.opencontainers.image.base.name="docker.io/library/nginx" \
       org.opencontainers.image.base.digest="sha256:e34b30a4e3653605a212b827a52133b54fb40b187547e5899ecd5f0cbe5f9e90"
 COPY LICENSE.open-appsec NOTICE NOTICE.attachment /usr/share/doc/waf-hop/
