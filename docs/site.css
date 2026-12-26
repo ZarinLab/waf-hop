@@ -1,0 +1,136 @@
+@font-face {
+  font-family: Manrope;
+  src: url(brand/manrope.woff2) format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+:root {
+  --ink: #0d1937;
+  --text: #455571;
+  --link: #2128d8;
+  --line: #d9e2f4;
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box }
+body { margin: 0; color: var(--ink); font: 500 16px/1.7 Manrope, system-ui, sans-serif }
+a { color: var(--link); text-underline-offset: 4px }
+a:hover { text-decoration: underline; text-decoration-thickness: 2px }
+button { cursor: pointer; font: inherit; border: 0 }
+:focus-visible { outline: 3px solid #008b7b; outline-offset: 5px }
+[hidden] { display: none !important }
+.skip { position: absolute; left: -999px }
+.skip:focus { left: 12px; top: 10px; background: white; padding: 10px; z-index: 2 }
+.wrap { width: min(1184px, 88%); margin-inline: auto }
+.bar, nav, .brand, .github, .button, .actions, footer .wrap, .shell, aside a { display: flex; align-items: center }
+.bar, footer .wrap, .shell, aside a { justify-content: space-between }
+header { border-bottom: 1px solid var(--line) }
+.bar { min-height: 83px; gap: 24px }
+.brand, nav a, .github, .button, .textlink, aside a, footer a { color: inherit; text-decoration: none; font-weight: 750 }
+.brand { gap: 10px; font-size: 24px; font-weight: 800; letter-spacing: -.055em }
+nav { gap: clamp(18px, 2.7vw, 42px); font-size: 14px; color: #36445e }
+.github { padding: 8px 17px; border: 1px solid #c7d1e5; gap: 9px; border-radius: 9px; font-size: 14px }
+.github:hover, .brand:hover, .button:hover { text-decoration: none }
+.github:hover { background: #ecf2ff }
+.hero {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  background: radial-gradient(ellipse at 77% 50%, #e1ecff 0%, transparent 50%), linear-gradient(118deg,#fafdff,#f1f6ff);
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(#9fb6ed 1px, transparent 1px);
+  background-size: 21px 21px;
+  mask-image: linear-gradient(90deg,transparent 30%, #0007 100%);
+}
+.intro { position: relative; display: grid; grid-template-columns: 53% 47%; align-items: center; padding-block: clamp(72px,7.2vw,110px) }
+.eyebrow, .label, .shell { color: var(--link); font: 600 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .115em }
+.eyebrow { display: flex; align-items: center; gap: 12px; margin: 0 0 23px }
+.signal { width: 9px; height: 9px; border-radius: 50%; background: #00b597; box-shadow: 0 0 0 5px #00bc9f20; margin-left: 4px }
+h1,h2,h3,p { margin: 0 }
+h1,h2,h3 { text-wrap: balance; line-height: 1.08 }
+h1 { font-size: clamp(48px,5.37vw,75px); font-weight: 800; letter-spacing: -.063em }
+em { color: var(--link); font-style: normal }
+p, li { color: var(--text) }
+.lede { max-width: 525px; font-size: clamp(16px,1.42vw,19px); line-height: 1.7; margin: 26px 0 33px }
+.lede a { color: inherit; font-weight: 750; text-decoration-color: #94a4be }
+.actions { gap: 28px; flex-wrap: wrap }
+.button { border-radius: 10px; color: white; gap: 20px; padding: 13px 23px; background: var(--link); box-shadow: 0 6px 14px #151cea25 }
+.button:hover { background: #171bb1 }
+.button span { font: 22px/1 system-ui }
+.textlink { font-size: 15px; color: var(--link) }
+.actions .textlink { color: var(--ink) }
+.stack { width: 110%; height: auto; margin: -8% 0 -5% -2% }
+.section { padding-block: clamp(60px,6vw,94px) }
+h2 { font-size: clamp(31px,3.35vw,46px); font-weight: 800; letter-spacing: -.055em; margin: 16px 0 40px }
+h3 { font-size: 21px; letter-spacing: -.035em; margin-bottom: 14px }
+.flow { display: grid; grid-template-columns: repeat(3,1fr); gap: 5%; margin-bottom: 26px }
+article { position: relative }
+article:not(:last-child)::after { content: ""; position: absolute; left: 60px; top: 21px; width: calc(110% - 60px); height: 1px; background: linear-gradient(to right, #afbefa, #c5ece8) }
+.icon { display: block; width: 44px; height: 44px; padding: 8px; margin-bottom: 20px; fill: none; stroke: currentColor; stroke-linejoin: round; stroke-linecap: round; stroke-width: 1.8; background: #eef1ff; color: var(--link); border-radius: 12px }
+.install { background: #f3f7fe; border-block: 1px solid var(--line) }
+.choices, .credit { display: grid; grid-template-columns: 1fr 1.05fr; gap: 8%; align-items: start }
+.choices p { margin-bottom: 20px }
+.switch { display: inline-flex; border: 1px solid #ccd7ed; padding: 4px; border-radius: 10px; margin-bottom: 25px; background: #e7eefa }
+.switch button { padding: 8px 16px; border-radius: 7px; font-size: 14px; font-weight: 750; color: var(--text); background: transparent }
+.switch button[aria-pressed="true"] { background: white; box-shadow: 0 1px 4px #0b265527; color: var(--link) }
+.terminal { background: #0f1a37; color: #fff; min-width: 0; border-radius: 16px; overflow: hidden }
+.shell { padding: 14px 24px; border-bottom: 1px solid #ffffff24; color: #c5d4f9; font-size: 11px; min-height: 58px }
+.shell button { color: white; padding: 6px 9px; background: #25355b; border: 1px solid #516288; border-radius: 6px; text-transform: none; font-weight: 500; font-size: 12px }
+.shell button:hover { background: #38548c }
+pre { overflow: auto; padding: 20px 24px; margin: 0; font: 14px/1.8 var(--mono); color: #89ffe5 }
+.terminal p { font-size: 14px; color: #c5d4f9; padding: 0 24px }
+ol { padding-left: 20px; max-width: 960px; margin: 42px 0 0 }
+li { margin-top: 12px; padding-left: 7px }
+li::marker, b { color: var(--ink); font-weight: 800 }
+.credit { grid-template-columns: 1.65fr 1fr; gap: 12% }
+.credit h2 { margin-bottom: 25px }
+.credit p { margin-bottom: 18px }
+aside { margin-top: 42px }
+aside a { padding-block: 13px; border-bottom: 1px solid var(--line); font-size: 15px }
+aside span { color: var(--link) }
+footer { border-top: 1px solid var(--line) }
+footer .wrap { padding: 30px 0; gap: 18px; flex-wrap: wrap; font-size: 14px }
+footer .brand { font-size: 18px }
+@media (max-width: 930px) {
+  .bar { flex-wrap: wrap; gap: 16px; padding: 16px 0 }
+  nav { order: 3; width: 100%; justify-content: space-between; gap: 8px }
+  .intro { grid-template-columns: 57% 43% }
+  .stack { width: 124%; margin-left: -8% }
+  h1 { font-size: 5.75vw }
+  .choices { gap: 5% }
+  .switch button { padding-inline: 10px }
+  pre { font-size: 12px; padding-inline: 16px }
+}
+@media (max-width: 740px) {
+  .wrap { width: min(89%, 550px) }
+  .brand { font-size: 21px; gap: 7px }
+  .brand img { width: 28px; height: auto }
+  .github { padding: 6px 11px; font-size: 13px }
+  nav { font-size: clamp(11px,3.2vw,14px) }
+  .intro, .flow, .choices, .credit { grid-template-columns: 1fr; gap: 32px }
+  .intro { padding: 54px 0 10px }
+  h1 { font-size: clamp(34px,9.9vw,60px) }
+  .eyebrow { font-size: 11px; margin-bottom: 19px }
+  .lede { margin: 22px 0 26px }
+  .stack { width: 100%; max-width: 435px; margin: -3% auto 0 }
+  .actions { gap: 17px }
+  .button, .textlink { font-size: 14px }
+  .button { padding: 12px 16px; gap: 10px }
+  .choices { gap: 24px }
+  .flow { margin-bottom: 24px }
+  article:not(:last-child)::after { display: none }
+  aside { margin: 0 }
+  .icon { margin-bottom: 12px }
+  .shell { padding-inline: 16px; font-size: 10px }
+  .switch button { font-size: 13px }
+  pre { font-size: clamp(10px,3vw,14px) }
+}
+@media (max-width: 360px) {
+  .bar { gap: 12px }
+  .brand { font-size: 18px }
+  .actions { gap: 13px }
+  .button { padding-inline: 13px }
+}

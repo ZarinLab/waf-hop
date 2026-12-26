@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Shieldwarden is an offline-first web application firewall for Kubernetes. Deploy open-appsec and NGINX with one Helm chart for Ingress or Gateway API.">
+  <meta name="theme-color" content="#f8fbff">
+  <meta property="og:title" content="Shieldwarden · Web application firewall for Kubernetes">
+  <meta property="og:description" content="Inspect HTTPS traffic with open-appsec and local policies. Share learning privately across replicas when you need it.">
+  <meta property="og:image" content="https://zarinlab.github.io/waf-hop/brand/shieldwarden.png">
+  <title>Shieldwarden — Kubernetes WAF by ZarinLab</title>
+  <link rel="icon" href="brand/shieldwarden.svg" type="image/svg+xml">
+  <link rel="preload" href="brand/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site.css">
+  <script defer src="site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="./"><img src="brand/shieldwarden.svg" width="36" height="40" alt="">Shieldwarden</a>
+      <nav aria-label="Primary">
+        <a href="#how">How it works</a>
+        <a href="#deploy">Deployment</a>
+        <a href="#credits">Credits</a>
+        <a href="https://github.com/ZarinLab/waf-hop/tree/main/docs">Docs ↗</a>
+      </nav>
+      <a class="github" href="https://github.com/ZarinLab/waf-hop">
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.38c.6.11.82-.26.82-.58v-2.25c-3.34.73-4.04-1.41-4.04-1.41-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.09 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.66-.31-5.46-1.34-5.46-5.94 0-1.31.47-2.38 1.24-3.22-.12-.31-.54-1.53.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.65.24 2.87.12 3.18a4.63 4.63 0 0 1 1.24 3.22c0 4.61-2.8 5.63-5.47 5.93.43.37.81 1.11.81 2.23v3.3c0 .32.22.7.83.58A12 12 0 0 0 12 .5Z"/></svg>
+        GitHub
+      </a>
+    </div>
+  </header>
+  <main id="content">
+    <section class="hero">
+      <div class="wrap intro">
+        <div>
+          <p class="eyebrow"><span class="signal"></span> Web application firewall</p>
+          <h1>Kubernetes WAF<br>that runs <em>offline.</em></h1>
+          <p class="lede">Inspect HTTPS traffic before it reaches your Ingress controller or Gateway API data plane. Shieldwarden runs <a href="#credits">open-appsec</a> inside your cluster, with local policies and no cloud registration by default.</p>
+          <div class="actions">
+            <a class="button" href="#deploy">Get started <span aria-hidden="true">→</span></a>
+            <a class="textlink" href="https://github.com/ZarinLab/waf-hop/blob/main/docs/getting-started.md">Read the guide <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+        <img class="stack" src="brand/stack.svg" width="640" height="540" alt="" fetchpriority="high">
+      </div>
+    </section>
+    <section class="wrap section" id="how">
+      <div class="label">01 / Request path</div>
+      <h2>How a request reaches your app</h2>
+      <div class="flow">
+        <article>
+          <svg class="icon" viewBox="0 0 28 28" aria-hidden="true"><rect x="5" y="12" width="18" height="13" rx="3"/><path d="M9 12V8a5 5 0 0 1 10 0v4m-5 5v3"/></svg>
+          <h3>NGINX receives HTTPS</h3>
+          <p>NGINX terminates TLS using your certificate. The open-appsec attachment passes the request to the inspection agent in the same pod.</p>
+        </article>
+        <article>
+          <svg class="icon" viewBox="0 0 28 28" aria-hidden="true"><path d="m14 2 10 4v6q0 9-10 14Q4 21 4 12V6Zm-5 11 4 4 6-7"/></svg>
+          <h3>open-appsec inspects</h3>
+          <p>The agent applies your local policy and model. A request blocked by the prevention policy stops here. The bundled basic model works offline.</p>
+        </article>
+        <article>
+          <svg class="icon" viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="11" width="6" height="6" rx="1"/><rect x="20" y="3" width="6" height="6" rx="1"/><rect x="20" y="19" width="6" height="6" rx="1"/><path d="M8 14h6m6-8h-6v16h6"/></svg>
+          <h3>Your gateway routes</h3>
+          <p>NGINX forwards allowed traffic to a private HTTP Service. Your existing Ingress or Gateway API routes still decide which backend receives it.</p>
+        </article>
+      </div>
+      <a class="textlink" href="https://github.com/ZarinLab/waf-hop/blob/main/docs/README.md">Explore the architecture ↗</a>
+    </section>
+    <section class="install" id="deploy">
+      <div class="wrap section">
+        <div class="label">02 / Deployment</div>
+        <h2>One Helm chart, two ways to learn</h2>
+        <div class="choices">
+          <div>
+            <div class="switch" role="group" aria-label="Learning mode" hidden>
+              <button aria-pressed="true" aria-controls="standalone">Standalone</button>
+              <button aria-pressed="false" aria-controls="shared">Shared learning</button>
+            </div>
+            <div id="standalone">
+              <h3>Keep learning in each pod</h3>
+              <p>Start with two offline replicas. Each learns independently. Omit the platform settings in your site values. No shared storage or cloud account is required for inspection.</p>
+              <a class="textlink" href="https://github.com/ZarinLab/waf-hop/blob/main/OFFLINE.md">Plan a disconnected installation ↗</a>
+            </div>
+            <div id="shared">
+              <h3>Share learning inside the cluster</h3>
+              <p>Enable the platform in your site values. SmartSync merges learning through Shared Files using mutual TLS and persistent storage. Add the optional <a href="https://github.com/ZarinLab/waf-hop/blob/main/docs/tuning.md">tuning dashboard</a> or <a href="https://github.com/ZarinLab/waf-hop/blob/main/docs/learning.md">encrypted S3 backups</a> separately.</p>
+              <a class="textlink" href="https://github.com/ZarinLab/waf-hop/blob/main/docs/platform.md">Configure private sharing ↗</a>
+            </div>
+          </div>
+          <div class="terminal">
+            <div class="shell">Helm installation <button id="copy" aria-live="polite" hidden>Copy command</button></div>
+            <pre><code>helm install edge ./waf-hop-0.5.4.tgz \
+  --namespace inspection \
+  --values site.yaml \
+  --wait --timeout 15m</code></pre>
+            <p>Use the verified chart archive and your own <code>site.yaml</code>. The chart retains its original <code>waf-hop</code> name.</p>
+          </div>
+        </div>
+        <ol>
+          <li><b>Prepare your cluster.</b> Use two Linux amd64 nodes, a dedicated namespace, enforced NetworkPolicy, a TLS Secret and a private gateway. Restrict direct access to the gateway and backends.</li>
+          <li><b>Stage the files.</b> <a href="https://github.com/ZarinLab/waf-hop/releases/tag/v0.5.4">Download the release</a>, verify its checksums and preload the pinned images. <a href="https://github.com/ZarinLab/waf-hop/blob/main/docs/platform.md#prepare-a-site">Prepare site values</a> for your chosen mode.</li>
+          <li><b>Test before routing traffic.</b> Run the Helm command, then <a href="https://github.com/ZarinLab/waf-hop/blob/main/docs/operations.md">verify readiness</a>, allowed requests and policy blocks on the private endpoint.</li>
+        </ol>
+      </div>
+    </section>
+    <section class="wrap section credit" id="credits">
+      <div>
+        <div class="label">03 / Credits</div>
+        <h2>Powered by open-appsec</h2>
+        <p>Shieldwarden is an independent ZarinLab project. The <a href="https://github.com/openappsec/openappsec">open-appsec community agent</a>, basic model and <a href="https://github.com/openappsec/attachment">NGINX attachment</a> come from Check Point Software Technologies and the open-appsec project. The optional dashboard uses the <a href="https://github.com/openappsec/smartsync-tuning">upstream tuning service</a>.</p>
+        <p>ZarinLab maintains the Helm packaging, offline startup checks and Kubernetes integration. The optional learning stack uses our <a href="https://github.com/ZarinLab/smartsync">SmartSync</a> and <a href="https://github.com/ZarinLab/smartsync-shared-files">Shared Files</a> builds. Upstream terms apply. Bring your own licensed advanced model if you use one.</p>
+        <a class="textlink" href="https://github.com/ZarinLab/waf-hop/blob/main/images/NOTICE">Runtime notices ↗</a>
+      </div>
+      <aside>
+        <h3>Project resources</h3>
+        <a href="https://github.com/ZarinLab/waf-hop/releases/latest">Latest release <span>↗</span></a>
+        <a href="https://github.com/ZarinLab/waf-hop/blob/main/SECURITY.md">Security policy <span>↗</span></a>
+        <a href="https://github.com/ZarinLab/waf-hop/blob/main/CONTRIBUTING.md">Contributing <span>↗</span></a>
+        <a href="brand/shieldwarden.svg" download>Logo · SVG <span>↓</span></a>
+        <a href="brand/shieldwarden.png" download>Logo · PNG <span>↓</span></a>
+      </aside>
+    </section>
+  </main>
+  <footer><div class="wrap"><a class="brand" href="./"><img src="brand/shieldwarden.svg" width="24" height="27" alt="">Shieldwarden</a><a href="https://github.com/ZarinLab">A ZarinLab project ↗</a></div></footer>
+</body>
+</html>

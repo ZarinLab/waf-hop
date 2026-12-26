@@ -1,8 +1,12 @@
-# Zarin WAF for Kubernetes
+<a href="https://zarinlab.github.io/waf-hop/"><img src="docs/brand/shieldwarden.svg" alt="Shieldwarden" width="68"></a>
 
-Zarin WAF inspects HTTPS traffic before it reaches your **Ingress controller** or **Gateway API** data plane. It uses NGINX and open-appsec to enforce a local policy. Inspection runs offline by default, without cloud registration.
+# Shieldwarden WAF for Kubernetes
 
-[Get started](docs/getting-started.md) · [Architecture](docs/README.md) · [Chart reference](chart/waf-hop/README.md) · [Releases](https://github.com/ZarinLab/waf-hop/releases/latest)
+Shieldwarden is a web application firewall by ZarinLab. It inspects HTTPS traffic before it reaches your **Ingress controller** or **Gateway API** data plane. It uses NGINX and open-appsec to enforce a local policy. Inspection runs offline by default, without cloud registration.
+
+[Website](https://zarinlab.github.io/waf-hop/) · [Get started](docs/getting-started.md) · [Architecture](docs/README.md) · [Chart reference](chart/waf-hop/README.md) · [Releases](https://github.com/ZarinLab/waf-hop/releases/latest)
+
+Built on [open-appsec](https://github.com/openappsec/openappsec) and its [NGINX attachment](https://github.com/openappsec/attachment). See the [upstream credits](https://zarinlab.github.io/waf-hop/#credits) and [runtime notices](images/NOTICE).
 
 ## Install with Helm
 

@@ -1,6 +1,6 @@
 # Install the platform with Helm
 
-One release owns Zarin WAF and its optional learning services. The archive includes the subchart. You do not need Python on the operator workstation or a Helm repository to install it.
+One release owns Shieldwarden and its optional learning services. The archive includes the subchart. You do not need Python on the operator workstation or a Helm repository to install it.
 
 ## Prepare a site
 
