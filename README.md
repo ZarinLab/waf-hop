@@ -2,7 +2,7 @@
 
 # Shieldwarden WAF for Kubernetes
 
-Shieldwarden is a web application firewall by ZarinLab. It inspects HTTPS traffic before it reaches your **Ingress controller** or **Gateway API** data plane. It uses NGINX and open-appsec to enforce a local policy. Inspection runs offline by default, without cloud registration.
+Shieldwarden is a web application firewall by ZarinLab. It inspects HTTPS traffic before it reaches your **Ingress controller** or **Gateway API** data plane. It combines NGINX with open-appsec machine learning to enforce a local policy. Inspection runs offline by default, without cloud registration.
 
 [Website](https://zarinlab.github.io/shieldwarden/) · [Guides](https://zarinlab.github.io/shieldwarden/guides/) · [Get started](https://zarinlab.github.io/shieldwarden/getting-started/) · [Architecture](https://zarinlab.github.io/shieldwarden/architecture/) · [Chart reference](https://zarinlab.github.io/shieldwarden/configuration/) · [Releases](https://github.com/ZarinLab/shieldwarden/releases/latest)
 
@@ -10,7 +10,7 @@ Built on [open-appsec](https://github.com/openappsec/openappsec) and its [NGINX 
 
 ## Install with Helm
 
-The `waf-hop` chart installs two replicas with the basic model. [Prepare your site values](docs/platform.md), stage the pinned images and verify the [release files](docs/getting-started.md#install-on-premises).
+The `waf-hop` chart installs two replicas with the basic model. You can [obtain the optional advanced model from open-appsec](https://zarinlab.github.io/shieldwarden/models/#obtain-the-advanced-model) and supply it through Helm. [Prepare your site values](docs/platform.md), stage the pinned images and verify the [release files](docs/getting-started.md#install-on-premises).
 
 ```sh
 helm install edge ./waf-hop-0.5.4.tgz -n inspection -f site.yaml --wait --timeout 15m

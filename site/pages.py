@@ -25,6 +25,8 @@ PAGES = {
         "Bring an existing integration under Helm management. Review the rendered resources, the network boundary and what happens to open connections at shutdown."),
     "examples": Guide("Integration", "site/examples.md", "Configuration examples",
         "Read, copy or download the six sample files. Each example covers a separate part of your installation."),
+    "models": Guide("Learning & recovery", "docs/models.md", "Machine learning models",
+        "Compare the bundled basic model with the optional advanced model from open-appsec. See how to import a verified model with Helm while keeping inspection offline."),
     "learning": Guide("Learning & recovery", "docs/learning.md", "Share and restore learning",
         "Pool observations across replicas, verify a dated backup and restore it to an isolated site. The merger and file store can run entirely on your network."),
     "tuning": Guide("Learning & recovery", "docs/tuning.md", "Learning dashboard",

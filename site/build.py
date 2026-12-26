@@ -76,7 +76,7 @@ def render(slug, guide):
             token.content = diagram(slug)
     body = MARKDOWN.renderer.render(tokens, MARKDOWN.options, {})
     body = body.replace("<table>", '<div class="scroll" tabindex="0"><table>').replace("</table>", "</table></div>")
-    if slug in ("offline", "install", "learning", "tuning"):
+    if slug in ("offline", "install", "learning", "tuning", "models"):
         body = diagram(slug) + body
     if slug == "examples":
         if list(EXAMPLES) != [key for key, _ in headings]:

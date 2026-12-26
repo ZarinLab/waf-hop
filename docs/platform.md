@@ -32,7 +32,7 @@ platform:
     size: 10Gi
 ```
 
-The bundled model needs no registration. For an advanced model, supply a dedicated Secret and digest using the [model values](../chart/waf-hop/README.md#values), or use the [optional installer](getting-started.md#choose-a-model). Keep private model bytes, credentials and decryption identities out of Helm values.
+The bundled model needs no registration. For the [optional advanced machine learning model from open-appsec](models.md), supply a dedicated Secret and digest using the [model values](../chart/waf-hop/README.md#values). Keep private model bytes, credentials and decryption identities out of Helm values.
 
 ## Install and verify
 

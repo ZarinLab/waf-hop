@@ -26,6 +26,12 @@ FLOWS = {
         ('route', 'SmartSync', 'Merge window'),
         ('pods', 'Replicas', 'Merged state')],
         'Agents write observations through authenticated peers. SmartSync reads and writes the shared store. Replicas then fetch the merged state from that store.'),
+    'models': ('Two types of learning', [
+        ('box', 'Base model', 'Basic or advanced'),
+        ('chart', 'Local patterns', 'Site traffic'),
+        ('shield', 'Local policy', 'Detect or prevent'),
+        ('route', 'Decision', 'Allow or block')],
+        'The pre-trained model and local traffic patterns inform inspection. The policy determines enforcement. Sharing between replicas is optional.'),
     'offline': ('Across the offline boundary', [
         ('box', 'Release', 'Verify hashes'),
         ('lock', 'Transfer', 'Approved media'),

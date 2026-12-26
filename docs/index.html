@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Shieldwarden is an offline-first web application firewall for Kubernetes. Deploy open-appsec and NGINX with one Helm chart for Ingress or Gateway API.">
+  <meta name="description" content="Shieldwarden is a Kubernetes web application firewall with offline machine learning from open-appsec. Install with Helm for Ingress or Gateway API.">
   <meta name="theme-color" content="#f8fbff">
   <meta property="og:title" content="Shieldwarden · Web application firewall for Kubernetes">
-  <meta property="og:description" content="Inspect HTTPS traffic with open-appsec and local policies. Share learning privately across replicas when you need it.">
+  <meta property="og:description" content="Inspect HTTPS traffic with open-appsec machine learning and local policies. Share learning privately across replicas when you need it.">
   <meta property="og:image" content="https://zarinlab.github.io/shieldwarden/brand/shieldwarden.png">
   <title>Shieldwarden — Kubernetes WAF by ZarinLab</title>
   <link rel="icon" href="brand/shieldwarden.svg" type="image/svg+xml">
@@ -37,7 +37,7 @@
         <div>
           <p class="eyebrow"><span class="signal"></span> Web application firewall</p>
           <h1>Kubernetes WAF<br>that runs <em>offline.</em></h1>
-          <p class="lede">Inspect HTTPS traffic before it reaches your Ingress controller or Gateway API data plane. Shieldwarden runs <a href="#credits">open-appsec</a> inside your cluster, with local policies and no cloud registration by default.</p>
+          <p class="lede">Shieldwarden uses <a href="#models">open-appsec machine learning</a> to inspect HTTPS requests before they reach your Ingress controller or Gateway API data plane. Inspection runs in your cluster without cloud registration by default.</p>
           <div class="actions">
             <a class="button" href="getting-started/">Get started <span aria-hidden="true">→</span></a>
             <a class="textlink" href="guides/">Browse guides <span aria-hidden="true">→</span></a>
@@ -68,9 +68,26 @@
       </div>
       <a class="textlink" href="architecture/">Explore the architecture →</a>
     </section>
+    <section class="wrap section model-section" id="models">
+      <div class="label">02 / Machine learning</div>
+      <h2>Choose your open-appsec model</h2>
+      <p>Start with a trained model that helps identify attacks. The agent also learns the traffic patterns of your application locally. Both models below work offline.</p>
+      <div class="model-options">
+        <div>
+          <h3>Basic model</h3>
+          <p>Included in the agent image. Start a lab or evaluate your policy without an account or a separate model download.</p>
+          <a class="textlink" href="getting-started/">Install with Helm →</a>
+        </div>
+        <div>
+          <h3>Advanced model</h3>
+          <p>Recommended by open-appsec for production. If your account has access, download it separately from the <a href="https://my.openappsec.io/">open-appsec portal</a> and supply it through a private Kubernetes Secret.</p>
+          <a class="textlink" href="models/#obtain-the-advanced-model">Get and configure the advanced model →</a>
+        </div>
+      </div>
+    </section>
     <section class="install" id="deploy">
       <div class="wrap section">
-        <div class="label">02 / Deployment</div>
+        <div class="label">03 / Deployment</div>
         <h2>One Helm chart, two ways to learn</h2>
         <div class="choices">
           <div>
@@ -106,7 +123,7 @@
       </div>
     </section>
     <section class="wrap section journeys">
-      <div class="label">03 / Field guides</div>
+      <div class="label">04 / Field guides</div>
       <h2>After your first installation</h2>
       <div class="paths">
         <a href="learning/"><span>01 &nbsp; / &nbsp; Learning</span><h3>Move to a second site →</h3><p>Choose a dated snapshot, verify its integrity and restore learning under a new encryption key.</p></a>
@@ -117,7 +134,7 @@
     </section>
     <section class="wrap section credit" id="credits">
       <div>
-        <div class="label">04 / Credits</div>
+        <div class="label">05 / Credits</div>
         <h2>Powered by open-appsec</h2>
         <p>Shieldwarden is an independent ZarinLab project. The <a href="https://github.com/openappsec/openappsec">open-appsec community agent</a>, basic model and <a href="https://github.com/openappsec/attachment">NGINX attachment</a> come from Check Point Software Technologies and the open-appsec project. The optional dashboard uses the <a href="https://github.com/openappsec/smartsync-tuning">upstream tuning service</a>.</p>
         <p>ZarinLab maintains the Helm packaging, offline startup checks and Kubernetes integration. The optional learning stack uses our <a href="https://github.com/ZarinLab/smartsync">SmartSync</a> and <a href="https://github.com/ZarinLab/smartsync-shared-files">Shared Files</a> builds. Upstream terms apply. Bring your own licensed advanced model if you use one.</p>
