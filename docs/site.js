@@ -29,3 +29,9 @@ if (navigator.clipboard) {
     setTimeout(() => { copy.textContent = 'Copy command'; }, 2500);
   });
 }
+
+function showNotice() {
+  if (location.hash === '#notices') document.getElementById('notices').open = true;
+}
+window.addEventListener('hashchange', showNotice);
+showNotice();

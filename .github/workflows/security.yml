@@ -21,6 +21,8 @@ jobs:
           persist-credentials: false
       - name: Test the security patch policy
         run: node --test scripts/security-patch.test.mjs
+      - name: Build guides and verify their links
+        run: bash scripts/build-site.sh "$RUNNER_TEMP/preview"
       - name: Install verified Trivy
         run: scripts/install-trivy.sh
       - name: Scan for secrets without logging matches

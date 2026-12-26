@@ -4,7 +4,7 @@
 
 Shieldwarden is a web application firewall by ZarinLab. It inspects HTTPS traffic before it reaches your **Ingress controller** or **Gateway API** data plane. It uses NGINX and open-appsec to enforce a local policy. Inspection runs offline by default, without cloud registration.
 
-[Website](https://zarinlab.github.io/shieldwarden/) · [Get started](docs/getting-started.md) · [Architecture](docs/README.md) · [Chart reference](chart/waf-hop/README.md) · [Releases](https://github.com/ZarinLab/shieldwarden/releases/latest)
+[Website](https://zarinlab.github.io/shieldwarden/) · [Guides](https://zarinlab.github.io/shieldwarden/guides/) · [Get started](https://zarinlab.github.io/shieldwarden/getting-started/) · [Architecture](https://zarinlab.github.io/shieldwarden/architecture/) · [Chart reference](https://zarinlab.github.io/shieldwarden/configuration/) · [Releases](https://github.com/ZarinLab/shieldwarden/releases/latest)
 
 Built on [open-appsec](https://github.com/openappsec/openappsec) and its [NGINX attachment](https://github.com/openappsec/attachment). See the [upstream credits](https://zarinlab.github.io/shieldwarden/#credits) and [runtime notices](images/NOTICE).
 
