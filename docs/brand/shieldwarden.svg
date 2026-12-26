@@ -1,5 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 112" role="img" aria-labelledby="title">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 56" role="img" aria-labelledby="title">
   <title id="title">Shieldwarden</title>
-  <path fill="#2020e6" d="M2 15 20 1h60l18 14c0 23-2 41-8 54l-8 3V58L32 38l24-12V14L3 39Q2 28 2 15Z"/>
-  <path fill="#00c7a7" d="m3 39 8-4v11l50 20-25 14v12l54-23Q82 85 50 111C19 87 7 78 3 39Z"/>
+  <defs>
+    <linearGradient id="ribbon" x1="0" y1=".3" x2="1" y2=".65">
+      <stop stop-color="#004aff"/><stop offset=".42" stop-color="#2020d9"/><stop offset="1" stop-color="#5900cc"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0" y1=".3" x2=".87" y2=".72">
+      <stop stop-color="#00077c" stop-opacity="0"/><stop offset="1" stop-color="#08006e" stop-opacity=".62"/>
+    </linearGradient>
+    <g id="mark">
+      <path fill="url(#ribbon)" d="M1 1 18 6Q25 8 29 16L39 37 47 23Q50 17 56 17H64Q70 17 73 23L80 37 91 16Q95 8 102 6L119 1 98 43Q92 55 80 55 70 55 65 45L60 34 54 46Q49 55 38 55 26 55 20 43Z"/>
+      <path fill="url(#fold)" d="M1 1 18 6Q25 8 29 16L39 37Q31 51 23 48L20 43Z"/>
+      <path fill="url(#fold)" d="M47 23Q50 17 56 17H64Q70 17 73 23L80 37Q72 51 66.5 47.6L60 34 55 29Z"/>
+      <path fill="#8190ff" d="M23 47.8Q31 52 44 28 40 46 33 49.5 28 52 23 47.8ZM66.5 47.6Q73 51.8 84.4 28.6 81 45 75 49 70.5 52 66.5 47.6Z"/>
+    </g>
+  </defs>
+  <use href="#mark"/>
 </svg>

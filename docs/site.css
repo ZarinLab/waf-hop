@@ -52,7 +52,7 @@ nav { gap: clamp(18px, 2.7vw, 42px); font-size: 14px; color: #36445e }
 h1,h2,h3,p { margin: 0 }
 h1,h2,h3 { text-wrap: balance; line-height: 1.08 }
 h1 { font-size: clamp(48px,5.37vw,75px); font-weight: 800; letter-spacing: -.063em }
-em { color: var(--link); font-style: normal }
+em { color: var(--link); font-style: normal; background: linear-gradient(105deg,#0e3cf6,#5405d3); background-clip: text; -webkit-text-fill-color: transparent }
 p, li { color: var(--text) }
 .lede { max-width: 525px; font-size: clamp(16px,1.42vw,19px); line-height: 1.7; margin: 26px 0 33px }
 .lede a { color: inherit; font-weight: 750; text-decoration-color: #94a4be }
@@ -107,7 +107,7 @@ footer .brand { font-size: 18px }
 @media (max-width: 740px) {
   .wrap { width: min(89%, 550px) }
   .brand { font-size: 21px; gap: 7px }
-  .brand img { width: 28px; height: auto }
+  .brand img { width: 39px; height: auto }
   .github { padding: 6px 11px; font-size: 13px }
   nav { font-size: clamp(11px,3.2vw,14px) }
   .intro, .flow, .choices, .credit { grid-template-columns: 1fr; gap: 32px }
@@ -134,3 +134,5 @@ footer .brand { font-size: 18px }
   .actions { gap: 13px }
   .button { padding-inline: 13px }
 }
+
+@media (forced-colors: active) { em { -webkit-text-fill-color: currentColor } }
