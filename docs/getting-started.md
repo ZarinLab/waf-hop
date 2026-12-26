@@ -4,7 +4,7 @@
 
 ## Install on premises
 
-**Use Helm for the standard installation.** One chart deploys Shieldwarden and any optional services you enable. The basic model works offline and needs no registration. You need Helm 3 or 4 and kubectl on your workstation. Python is optional.
+**Use Helm for the standard installation.** One chart deploys Shieldwarden and any optional services you enable. The bundled open-appsec machine learning model works offline. You can also [obtain the optional advanced model](models.md#obtain-the-advanced-model) separately. You need Helm 3 or 4 and kubectl on your workstation. Python is optional.
 
 1. Check your Kubernetes context and the [cluster prerequisites](#what-you-need-for-a-lab). Use a dedicated namespace, two eligible nodes, a TLS Secret and a private Ingress controller or Gateway API data plane. Keep the existing route serving while you test.
 2. Download `waf-hop-0.5.4.tgz` and `SHA256SUMS` from [Shieldwarden v0.5.4](https://github.com/ZarinLab/shieldwarden/releases/tag/v0.5.4). Verify the release source and match the chart digest to its entry in `SHA256SUMS`. The chart keeps the `waf-hop` name for existing installations.
@@ -66,7 +66,7 @@ Review the manifests with your own values. Verify the chosen mode, image digests
 
 The **basic model** is bundled with the pinned agent image. Leave the model settings empty to use it.
 
-For an **advanced model**, obtain the [vendor model](https://docs.openappsec.io/getting-started/using-the-advanced-machine-learning-model) under the applicable terms and verify its origin. Store the compressed model as `waap.data.gz` in a dedicated Secret in the release namespace. Set `offline.modelSecret` to its name and `offline.modelSHA256` to the lowercase SHA-256 of the uncompressed `waap.data`. Review the [model settings](../chart/waf-hop/README.md#values). Never commit the model. Use Secret encryption, restricted RBAC and redacted audit logs.
+For the **advanced model**, use the [open-appsec portal](https://my.openappsec.io/) if your account has access. Follow the [model download and Helm instructions](models.md#obtain-the-advanced-model). Store the compressed model as `waap.data.gz` in a dedicated Secret in the release namespace. Set `offline.modelSecret` to its name and `offline.modelSHA256` to the lowercase SHA-256 of the uncompressed `waap.data`. Review the [model settings](../chart/waf-hop/README.md#values). Never commit the model. Use Secret encryption, restricted RBAC and redacted audit logs.
 
 For rotation, create a new Secret and update both values in a reviewed Helm upgrade. Keep the prior Secret through the rollback period. There is no automatic subscription refresh.
 
