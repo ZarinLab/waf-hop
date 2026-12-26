@@ -1,4 +1,4 @@
-# How WAF Hop works
+# How Zarin WAF works
 
 [Get started](getting-started.md) · [Chart reference](../chart/waf-hop/README.md) · [Operations](operations.md) · [Back to project](../README.md)
 

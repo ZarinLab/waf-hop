@@ -1,4 +1,4 @@
-# Evaluate WAF Hop with Envoy Gateway
+# Evaluate Zarin WAF with Envoy Gateway
 
 This walkthrough maps the [reference manifests](../examples/envoy-gateway.yaml) to a disposable lab. It assumes a private Envoy Gateway data plane dedicated to one Gateway (no merging), the Gateway API and the [Envoy Gateway extensions](https://gateway.envoyproxy.io/docs/api/extension_types/). Check the installed API versions and the controller's support for each field. The YAML is a design example. Applying it unchanged could leave the listener unprotected.
 
@@ -67,7 +67,7 @@ Continue with the [acceptance and recovery checks](operations.md) before drawing
 
 ## Check proxy shutdown independently
 
-The Helm chart controls WAF Hop. The gateway controller owns its own
+The Helm chart controls Zarin WAF. The gateway controller owns its own
 proxy pods. Check the node shutdown allowance for ordinary pods after
 reserving time for critical workloads. For example, with 40 seconds
 available, the following fragment under the existing EnvoyProxy

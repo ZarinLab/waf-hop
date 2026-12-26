@@ -1,4 +1,4 @@
-# Build and check WAF Hop
+# Build and check Zarin WAF
 
 Stage a clean checkout, Helm, Python 3.10 or newer with PyYAML and Node.js 22 or newer.
 See [Contributing](CONTRIBUTING.md#run-the-checks) for setup.

@@ -1,4 +1,4 @@
-# Get started with WAF Hop
+# Get started with Zarin WAF
 
 [Architecture and modes](README.md) · [Chart reference](../chart/waf-hop/README.md) · [Offline guide](../OFFLINE.md)
 
