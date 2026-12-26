@@ -1,4 +1,4 @@
-# How Shieldwarden works
+# How ShieldWarden works
 
 [Get started](getting-started.md) · [Chart reference](../chart/waf-hop/README.md) · [Operations](operations.md) · [Back to project](../README.md)
 

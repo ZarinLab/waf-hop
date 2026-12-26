@@ -1,13 +1,13 @@
-# Get started with Shieldwarden
+# Get started with ShieldWarden
 
 [Architecture and modes](README.md) · [Chart reference](../chart/waf-hop/README.md) · [Offline guide](../OFFLINE.md)
 
 ## Install on premises
 
-**Use Helm for the standard installation.** One chart deploys Shieldwarden and any optional services you enable. The bundled open-appsec machine learning model works offline. You can also [obtain the optional advanced model](models.md#obtain-the-advanced-model) separately. You need Helm 3 or 4 and kubectl on your workstation. Python is optional.
+**Use Helm for the standard installation.** One chart deploys ShieldWarden and any optional services you enable. The bundled open-appsec machine learning model works offline. You can also [obtain the optional advanced model](models.md#obtain-the-advanced-model) separately. You need Helm 3 or 4 and kubectl on your workstation. Python is optional.
 
 1. Check your Kubernetes context and the [cluster prerequisites](#what-you-need-for-a-lab). Use a dedicated namespace, two eligible nodes, a TLS Secret and a private Ingress controller or Gateway API data plane. Keep the existing route serving while you test.
-2. Download `waf-hop-0.5.4.tgz` and `SHA256SUMS` from [Shieldwarden v0.5.4](https://github.com/ZarinLab/shieldwarden/releases/tag/v0.5.4). Verify the release source and match the chart digest to its entry in `SHA256SUMS`. The chart keeps the `waf-hop` name for existing installations.
+2. Download `waf-hop-0.5.4.tgz` and `SHA256SUMS` from [ShieldWarden v0.5.4](https://github.com/ZarinLab/shieldwarden/releases/tag/v0.5.4). Verify the release source and match the chart digest to its entry in `SHA256SUMS`. The chart keeps the `waf-hop` name for existing installations.
 3. [Preload the pinned images](../OFFLINE.md#prepare-a-disconnected-lab). Create your own `site.yaml` using the [private route settings](#configure-the-private-route). For shared learning, add the [platform values](platform.md#prepare-a-site) to the same file before installing.
 
 Review the rendered resources, including the gateway selector and network policy. Use the actual namespace and values for your cluster.

@@ -1,4 +1,4 @@
-"""Install Shieldwarden offline from a local Helm chart and an optional model."""
+"""Install ShieldWarden offline from a local Helm chart and an optional model."""
 import argparse
 import base64
 import gzip

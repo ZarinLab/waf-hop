@@ -23,7 +23,7 @@ Custom [site profiles](site.md) must supply their tenant and matching read group
 
 ## Protect the dashboard
 
-Route only GET requests for `/waf-learning/` to the release's `-tuning` Service on TCP 9111. The chart creates no public route. Use a dedicated trusted gateway, HTTPS, and fail-closed Gatewarden external authorization. Strip caller identity headers, replace them with verified `X-GW-Sub` and `X-GW-Email`, and remove cookies, authorization and gateway secrets before forwarding. Require the intended identity provider and verified email claim. Set the viewer digest with `printf %s viewer@example.org | sha256sum` using the exact lowercase address. The hash is an allowlist entry, never a credential.
+Route only GET requests for `/waf-learning/` to the release's `-tuning` Service on TCP 9111. The chart creates no public route. Use a dedicated trusted gateway, HTTPS, and fail-closed GateWarden external authorization. Strip caller identity headers, replace them with verified `X-GW-Sub` and `X-GW-Email`, and remove cookies, authorization and gateway secrets before forwarding. Require the intended identity provider and verified email claim. Set the viewer digest with `printf %s viewer@example.org | sha256sum` using the exact lowercase address. The hash is an allowlist entry, never a credential.
 
 Check that no additional policies allow direct access or broader outbound traffic. Deny direct pod access even with forged headers. Restrict port-forward and exec privileges. Test anonymous, different-user and authorized requests separately. The upstream API and PostgreSQL bind only to loopback. A stale collector warning means the page may show old observations. An unavailable observer stops serving the view after 150 seconds.
 

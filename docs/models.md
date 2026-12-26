@@ -6,7 +6,7 @@ open-appsec uses a supervised model trained in advance to recognize patterns in 
 
 | Choice | Where it comes from | When to use it |
 | --- | --- | --- |
-| Basic ML model | Included in the Shieldwarden agent image | Try the deployment and evaluate traffic in a lab. No account is needed. |
+| Basic ML model | Included in the ShieldWarden agent image | Try the deployment and evaluate traffic in a lab. No account is needed. |
 | Advanced ML model | Download separately from open-appsec if your account has access | open-appsec recommends this model for production. Test it against your traffic and policy before rollout. |
 
 Both options support offline inspection. Changing the supervised model does not enable cloud registration or turn on [shared learning](learning.md). A backup of local learning does not include a copy of the advanced model. Preserve the approved model separately under its license.
@@ -17,7 +17,7 @@ Both options support offline inspection. Changing the supervised model does not 
 2. In the user menu, select **Download Advanced ML Model**. If you do not see this option, check access with open-appsec. Review the [official model guide](https://docs.openappsec.io/getting-started/using-the-advanced-machine-learning-model) and the terms for your deployment.
 3. Verify the source and transfer the approved file to your private staging area. Keep the archive, its contents and portal credentials out of Git, container images and Helm values.
 
-The cluster needs no portal credentials. Shieldwarden does not download or renew the model for you.
+The cluster needs no portal credentials. ShieldWarden does not download or renew the model for you.
 
 ## Supply the model with Helm
 

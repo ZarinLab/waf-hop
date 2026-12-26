@@ -11,7 +11,7 @@ class Guide(NamedTuple):
 
 
 PAGES = {
-    "architecture": Guide("Essentials", "docs/README.md", "How Shieldwarden works",
+    "architecture": Guide("Essentials", "docs/README.md", "How ShieldWarden works",
         "Follow a request from the public TLS endpoint to a private application. See where open-appsec inspects it and where your existing controller takes over."),
     "getting-started": Guide("Essentials", "docs/getting-started.md", "Get started",
         "Install the Helm chart, choose a local model and verify your first private route before switching traffic."),
