@@ -1,4 +1,4 @@
-<a href="https://zarinlab.github.io/shieldwarden/"><img src="docs/brand/shieldwarden.svg" alt="Shieldwarden" width="68"></a>
+<a href="https://zarinlab.github.io/shieldwarden/"><img src="docs/brand/shieldwarden.svg" alt="Shieldwarden" width="72" height="72"></a>
 
 # Shieldwarden WAF for Kubernetes
 

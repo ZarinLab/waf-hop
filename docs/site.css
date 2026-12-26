@@ -124,7 +124,7 @@ footer .brand { font-size: 18px }
 @media (max-width: 740px) {
   .wrap { width: min(89%, 550px) }
   .brand { font-size: 21px; gap: 7px }
-  .brand img { width: 39px; height: auto }
+  .bar .brand img { width: 34px; height: 34px }
   .github { padding: 6px 11px; font-size: 13px }
   nav { font-size: clamp(11px,3.2vw,14px) }
   .intro, .flow, .choices, .credit { grid-template-columns: 1fr; gap: 32px }
