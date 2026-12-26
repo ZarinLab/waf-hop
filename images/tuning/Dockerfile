@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS compiler
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS compiler
 WORKDIR /src
 ADD --checksum=sha256:be0432543a047253fb072e2bb153848ce4142bd1045b371a49038963102b8914 https://codeload.github.com/openappsec/smartsync-tuning/tar.gz/f34974545ab016222b7b791f40eec335c9796894 /tmp/source.tgz
 COPY offline.patch /tmp/offline.patch
@@ -9,7 +9,7 @@ RUN go mod download && go mod verify
 ARG TARGETARCH
 RUN --network=none GOARCH=$TARGETARCH go build -mod=readonly -trimpath -ldflags="-s -w" -o /out/tuning ./cmd/server
 
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 LABEL org.opencontainers.image.source="https://github.com/ZarinLab/shieldwarden"
 RUN apk upgrade --no-cache && apk add --no-cache python3 postgresql17 postgresql17-client age curl ca-certificates
 COPY --from=compiler /src/LICENSE /licenses/openappsec-smartsync-tuning

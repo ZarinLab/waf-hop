@@ -13,7 +13,7 @@ Built on [open-appsec](https://github.com/openappsec/openappsec) and its [NGINX 
 The `waf-hop` chart installs two replicas with the basic model. You can [obtain the optional advanced model from open-appsec](https://zarinlab.github.io/shieldwarden/models/#obtain-the-advanced-model) and supply it through Helm. [Prepare your site values](docs/platform.md), stage the pinned images and verify the [release files](docs/getting-started.md#install-on-premises).
 
 ```sh
-helm install edge ./waf-hop-0.5.4.tgz -n inspection -f site.yaml --wait --timeout 15m
+helm install edge ./waf-hop-0.5.5.tgz -n inspection -f site.yaml --wait --timeout 15m
 ```
 
 Test the private endpoint before switching traffic. The optional [Python installer](docs/getting-started.md#optional-python-installer) can discover the gateway and import an advanced model.
