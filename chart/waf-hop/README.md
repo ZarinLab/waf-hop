@@ -1,4 +1,4 @@
-# Zarin WAF chart reference
+# Shieldwarden chart reference
 
 By default this chart exposes one hostname through a private HTTPS Service. It requires Kubernetes 1.27 or later and Linux amd64 nodes. The minimum version comes from the chart metadata. Live compatibility still needs verification.
 
@@ -56,7 +56,7 @@ Helm merges overrides with the defaults in `values.yaml`. The chart rejects unkn
 | `platform.backup.recipient` | empty | Public age recipient for this site. |
 | `platform.backup.trustBundle` | empty | Optional ConfigMap with the private object store CA in `ca.crt`. |
 
-Use the paired Zarin WAF runtime images. The agent requires a preinstalled engine with configuration under `/opt/seed`. Hybrid mode requires the exact repositories and digests in `files/images.json`. Offline mode also accepts preloaded mirrors with those same digests and defaults to preloaded images. A digest pins the bytes. It does not attest to their origin or security. Review provenance, advisories and interoperability before using either image.
+Use the paired Shieldwarden runtime images. The agent requires a preinstalled engine with configuration under `/opt/seed`. Hybrid mode requires the exact repositories and digests in `files/images.json`. Offline mode also accepts preloaded mirrors with those same digests and defaults to preloaded images. A digest pins the bytes. It does not attest to their origin or security. Review provenance, advisories and interoperability before using either image.
 
 ## Fixed settings
 

@@ -1,4 +1,4 @@
-# Contributing to Zarin WAF
+# Contributing to Shieldwarden
 
 For a new controller integration, start with a small example that shows where TLS ends, how the gateway sees the client address and how you prevent direct access to the backend. Include the versions you evaluated and identify anything you could only check locally.
 

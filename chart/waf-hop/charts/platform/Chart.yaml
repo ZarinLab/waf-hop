@@ -1,5 +1,5 @@
 apiVersion: v2
 name: platform
-description: Private learning and portable encrypted history for Zarin WAF
+description: Private learning and portable encrypted history for Shieldwarden
 version: 0.3.0
 type: application

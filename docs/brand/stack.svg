@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 640 540" fill="none">
+  <defs>
+    <linearGradient id="glass" x2=".6" y2="1">
+      <stop stop-color="#edf6ff"/><stop offset=".42" stop-color="white"/><stop offset="1" stop-color="#dfeaff"/>
+    </linearGradient>
+    <linearGradient id="rim">
+      <stop stop-color="#9ab9ff"/><stop offset=".03" stop-color="#f1f9ff"/><stop offset=".48" stop-color="#cedfff"/><stop offset=".5" stop-color="white"/><stop offset=".54" stop-color="#afc4fb"/><stop offset=".95" stop-color="#668bf9"/><stop offset="1" stop-color="#c1e2fe"/>
+    </linearGradient>
+    <linearGradient id="blue" x2=".85" y2=".65">
+      <stop stop-color="#0e10ac"/><stop offset=".72" stop-color="#2f39ff"/><stop offset="1" stop-color="#647cff"/>
+    </linearGradient>
+    <linearGradient id="side">
+      <stop stop-color="#292bdd"/><stop offset=".03" stop-color="#4d64ff"/><stop offset=".47" stop-color="#191fcc"/><stop offset=".5" stop-color="#374aff"/><stop offset=".54" stop-color="#1114a8"/><stop offset=".97" stop-color="#0b0876"/><stop offset="1" stop-color="#303de8"/>
+    </linearGradient>
+    <linearGradient id="light">
+      <stop stop-color="#4af8ce"/><stop offset=".5" stop-color="#00d7d5"/><stop offset="1" stop-color="#459fff"/>
+    </linearGradient>
+    <filter id="blur" x="-.3" y="-.5" width="1.6" height="2"><feGaussianBlur stdDeviation="18"/></filter>
+    <filter id="glow" x="-.3" y="-.5" width="1.6" height="2"><feGaussianBlur stdDeviation="5"/></filter>
+    <path id="plane" d="M112 149 301 45 Q320 35 339 45 L528 149 Q547 160 528 171 L339 275 Q320 285 301 275 L112 171 Q93 160 112 149Z"/>
+    <path id="edge" d="M102.5 160v27q0 6 9.5 11l189 104q19 10 38 0l189-104q9.5-5 9.5-11v-27Z"/>
+    <path id="lip" d="m104 166 197 109q19 10 38 0l197-109"/>
+    <path id="wire" d="m12 356 142-78v-39l165-91 149 82v40l154 85"/>
+    <g id="tile" stroke="#7898f4">
+      <use xlink:href="#edge" fill="url(#rim)"/>
+      <use xlink:href="#plane" fill="url(#glass)"/>
+      <use xlink:href="#lip" stroke="white" stroke-width="2"/>
+      <use xlink:href="#plane" transform="translate(22.4 11.2) scale(.93)" stroke="#c5d7f7"/>
+    </g>
+    <g id="pads" fill="#cbfafd" stroke="#4076df">
+      <ellipse rx="7" ry="4"/><ellipse rx="3" ry="1.7" fill="#164ceb"/>
+    </g>
+    <path id="bars" d="M0 0v11m6-8v11m6-8v11m6-8v11m6-8v11m6-8v11m6-8v11m6-8v11m6-8v11" stroke-linecap="round" stroke-width="2"/>
+
+    <linearGradient id="ribbon" x1="0" y1=".3" x2="1" y2=".65">
+      <stop stop-color="#004aff"/><stop offset=".42" stop-color="#2020d9"/><stop offset="1" stop-color="#5900cc"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0" y1=".3" x2=".87" y2=".72">
+      <stop stop-color="#00077c" stop-opacity="0"/><stop offset="1" stop-color="#08006e" stop-opacity=".62"/>
+    </linearGradient>
+    <g id="mark">
+      <path fill="url(#ribbon)" d="M1 1 18 6Q25 8 29 16L39 37 47 23Q50 17 56 17H64Q70 17 73 23L80 37 91 16Q95 8 102 6L119 1 98 43Q92 55 80 55 70 55 65 45L60 34 54 46Q49 55 38 55 26 55 20 43Z"/>
+      <path fill="url(#fold)" d="M1 1 18 6Q25 8 29 16L39 37Q31 51 23 48L20 43Z"/>
+      <path fill="url(#fold)" d="M47 23Q50 17 56 17H64Q70 17 73 23L80 37Q72 51 66.5 47.6L60 34 55 29Z"/>
+      <path fill="#8190ff" d="M23 47.8Q31 52 44 28 40 46 33 49.5 28 52 23 47.8ZM66.5 47.6Q73 51.8 84.4 28.6 81 45 75 49 70.5 52 66.5 47.6Z"/>
+    </g>
+    </defs>
+  <g stroke="#b1c8f7" stroke-width="1.2">
+    <use xlink:href="#wire"/><use xlink:href="#wire" transform="translate(0 23)"/>
+    <path d="M1 178 320 353 639 178M69 76l500 275M571 76 71 351" stroke-dasharray="4 7"/>
+    <path d="M139 496 319 397 499 496M63 454l256-141 256 141M12 167l142 78M628 167 486 245"/>
+    <path d="M64 100v295l256 141 256-141V100" stroke-dasharray="3 6"/>
+  </g>
+  <g stroke="#2a4bf0" stroke-width="1.7">
+    <path d="m67 441 133-73m228-97 158 87M12 356l100-55m323-30 155-85"/>
+    <path stroke="#02c5a6" d="m56 355 108-59m388 131-140-77"/>
+  </g>
+  <use xlink:href="#pads" x="67" y="441"/><use xlink:href="#pads" x="586" y="358"/>
+  <use xlink:href="#pads" x="590" y="186"/><use xlink:href="#pads" x="56" y="355"/>
+  <use xlink:href="#pads" x="552" y="427"/><use xlink:href="#pads" x="12" y="356"/>
+  <use xlink:href="#plane" y="209" fill="#1f40cb" opacity=".23" filter="url(#blur)"/>
+  <use xlink:href="#tile" y="177"/>
+  <use xlink:href="#bars" x="145" y="375" stroke="#90a9e5"/>
+  <use xlink:href="#plane" y="168" fill="#0a38ce" opacity=".4" filter="url(#blur)"/>
+  <use xlink:href="#plane" y="152" stroke="#00ddc4" stroke-width="2" stroke-dasharray="7 5"/>
+  <g transform="translate(0 101)">
+    <use xlink:href="#edge" fill="url(#side)" stroke="#2820a2"/>
+    <use xlink:href="#plane" fill="url(#blue)" stroke="#3341eb"/>
+    <use xlink:href="#lip" y="11" stroke="url(#light)" stroke-width="7" filter="url(#glow)"/>
+    <use xlink:href="#lip" y="11" stroke="url(#light)" stroke-width="2"/>
+    <use xlink:href="#lip" stroke="#a4d8ff"/>
+    <use xlink:href="#plane" transform="translate(32 16) scale(.9)" stroke="#81b3ff"/>
+    <use xlink:href="#plane" transform="translate(64 32) scale(.8)" stroke="#7381ff"/>
+  </g>
+  <g stroke="#688aff" stroke-dasharray="3 5">
+    <path d="M103 170v164m434-164v164M320 260v195"/>
+  </g>
+  <use xlink:href="#plane" y="78" fill="#080986" opacity=".65" filter="url(#blur)"/>
+  <use xlink:href="#plane" y="61" stroke="#5978ff" stroke-width="1.4"/>
+  <use xlink:href="#tile"/>
+  <use xlink:href="#bars" x="143" y="196" stroke="#94ade6"/>
+  <g transform="translate(443 220) skewY(-29)" fill="#0825c1">
+    <circle r="3"/><circle cx="11" r="3" fill="#00bc9b"/><circle cx="22" r="3"/>
+  </g>
+  <g transform="matrix(1.87 .34 -.79 1.35 240 103)">
+    <use xlink:href="#mark" transform="translate(1 3)" opacity=".22"/>
+    <use xlink:href="#mark"/>
+  </g>
+</svg>
