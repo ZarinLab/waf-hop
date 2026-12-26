@@ -14,7 +14,7 @@ PAGES = {
     "architecture": Guide("Essentials", "docs/README.md", "How Shieldwarden works",
         "Follow a request from the public TLS endpoint to a private application. See where open-appsec inspects it and where your existing controller takes over."),
     "getting-started": Guide("Essentials", "docs/getting-started.md", "Get started",
-        "Prepare an isolated installation, choose a model and test the first route. Start with Helm or let the optional Python installer discover your gateway."),
+        "Install the Helm chart, choose a local model and verify your first private route before switching traffic."),
     "install": Guide("Essentials", "docs/platform.md", "Install with Helm",
         "One release installs two inspection replicas. Choose independent learning or add private sharing, persistent storage and encrypted backups."),
     "offline": Guide("Essentials", "OFFLINE.md", "Offline inspection",
