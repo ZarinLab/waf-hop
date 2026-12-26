@@ -108,7 +108,7 @@
           </div>
           <div class="terminal">
             <div class="shell">Helm installation <button id="copy" aria-live="polite" hidden>Copy command</button></div>
-            <pre><code>helm install edge ./waf-hop-0.5.4.tgz \
+            <pre><code>helm install edge ./waf-hop-0.5.5.tgz \
   --namespace inspection \
   --values site.yaml \
   --wait --timeout 15m</code></pre>
@@ -117,7 +117,7 @@
         </div>
         <ol>
           <li><b>Prepare your cluster.</b> Use two Linux amd64 nodes, a dedicated namespace, enforced NetworkPolicy, a TLS Secret and a private gateway. Restrict direct access to the gateway and backends.</li>
-          <li><b>Stage the files.</b> <a href="https://github.com/ZarinLab/shieldwarden/releases/tag/v0.5.4">Download the release</a>, verify its checksums and preload the pinned images. <a href="install/#prepare-a-site">Prepare site values</a> for your chosen mode.</li>
+          <li><b>Stage the files.</b> <a href="https://github.com/ZarinLab/shieldwarden/releases/tag/v0.5.5">Download the release</a>, verify its checksums and preload the pinned images. <a href="install/#prepare-a-site">Prepare site values</a> for your chosen mode.</li>
           <li><b>Test before routing traffic.</b> Run the Helm command, then <a href="operations/">verify readiness</a>, allowed requests and policy blocks on the private endpoint.</li>
         </ol>
       </div>

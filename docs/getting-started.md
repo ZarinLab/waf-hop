@@ -7,21 +7,21 @@
 **Use Helm for the standard installation.** One chart deploys ShieldWarden and any optional services you enable. The bundled open-appsec machine learning model works offline. You can also [obtain the optional advanced model](models.md#obtain-the-advanced-model) separately. You need Helm 3 or 4 and kubectl on your workstation. Python is optional.
 
 1. Check your Kubernetes context and the [cluster prerequisites](#what-you-need-for-a-lab). Use a dedicated namespace, two eligible nodes, a TLS Secret and a private Ingress controller or Gateway API data plane. Keep the existing route serving while you test.
-2. Download `waf-hop-0.5.4.tgz` and `SHA256SUMS` from [ShieldWarden v0.5.4](https://github.com/ZarinLab/shieldwarden/releases/tag/v0.5.4). Verify the release source and match the chart digest to its entry in `SHA256SUMS`. The chart keeps the `waf-hop` name for existing installations.
+2. Download `waf-hop-0.5.5.tgz` and `SHA256SUMS` from [ShieldWarden v0.5.5](https://github.com/ZarinLab/shieldwarden/releases/tag/v0.5.5). Verify the release source and match the chart digest to its entry in `SHA256SUMS`. The chart keeps the `waf-hop` name for existing installations.
 3. [Preload the pinned images](../OFFLINE.md#prepare-a-disconnected-lab). Create your own `site.yaml` using the [private route settings](#configure-the-private-route). For shared learning, add the [platform values](platform.md#prepare-a-site) to the same file before installing.
 
 Review the rendered resources, including the gateway selector and network policy. Use the actual namespace and values for your cluster.
 
 ~~~sh
 kubectl config current-context
-helm lint ./waf-hop-0.5.4.tgz --strict -f site.yaml
-helm template edge ./waf-hop-0.5.4.tgz -n inspection -f site.yaml
+helm lint ./waf-hop-0.5.5.tgz --strict -f site.yaml
+helm template edge ./waf-hop-0.5.5.tgz -n inspection -f site.yaml
 ~~~
 
 For a new release, install the reviewed chart and check both replicas.
 
 ~~~sh
-helm install edge ./waf-hop-0.5.4.tgz -n inspection -f site.yaml --wait --timeout 15m
+helm install edge ./waf-hop-0.5.5.tgz -n inspection -f site.yaml --wait --timeout 15m
 kubectl -n inspection rollout status deployment/hop-edge
 kubectl -n inspection get pods,svc
 ~~~
