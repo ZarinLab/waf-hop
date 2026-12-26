@@ -16,7 +16,7 @@ The `waf-hop` chart installs two replicas with the basic model. [Prepare your si
 helm install edge ./waf-hop-0.5.4.tgz -n inspection -f site.yaml --wait --timeout 15m
 ```
 
-Test the private endpoint before switching traffic. The optional [Python installer](docs/getting-started.md#install-on-premises) can discover the gateway and import an advanced model.
+Test the private endpoint before switching traffic. The optional [Python installer](docs/getting-started.md#optional-python-installer) can discover the gateway and import an advanced model.
 
 ## Operate offline
 
