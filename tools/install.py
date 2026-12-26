@@ -1,4 +1,4 @@
-"""Install one private, offline WAF Hop from a local chart and optional model."""
+"""Install Zarin WAF offline from a local Helm chart and an optional model."""
 import argparse
 import base64
 import gzip

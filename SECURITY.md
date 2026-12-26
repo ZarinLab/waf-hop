@@ -15,7 +15,7 @@ Review the pinned images and current advisories. Check [network isolation](OFFLI
 - **OpenGrep** checks source, tests and workflows with pinned rules. Parser errors and findings rated ERROR fail the check. Review warnings in the job log.
 - **Trivy** checks the source tree for secrets. A match fails CI without printing the matched value.
 - **actionlint and ShellCheck** validate workflow and shell syntax.
-- **Trivy runtime scans** check the rendered offline, supplied-model, hybrid and platform manifests, both WAF Hop images and both SmartSync images by digest. Raw Helm templates are excluded from OpenGrep because they contain template expressions.
+- **Trivy runtime scans** check the rendered offline, supplied-model, hybrid and platform manifests, both Zarin WAF images and both SmartSync images by digest. Raw Helm templates are excluded from OpenGrep because they contain template expressions.
 
 ## Runtime checks
 
